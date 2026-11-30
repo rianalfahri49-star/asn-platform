@@ -57,7 +57,7 @@ Temuan positif:
 
 Temuan yang memerlukan tindak lanjut:
 - Supabase Security Advisor memperingatkan lima fungsi SECURITY DEFINER yang dapat dipanggil oleh role authenticated; `get_leaderboard()` juga dapat dipanggil anon. Tinjau setiap fungsi, search_path, validasi pemanggil, kepemilikan data, dan hak EXECUTE. Leaderboard publik harus tetap hanya mengembalikan agregat peserta yang memilih tampil.
-- Fungsi admin saat ini memeriksa `app_metadata.role`; pemeriksaan sesi OTP bersyarat pada keberadaan tabel sesi OTP. Karena tabel OTP belum diterapkan dan Edge Function belum terdaftar di produksi, OTP admin belum aktif di produksi.
+- Fungsi `admin_list_students()` saat ini memeriksa `app_metadata.role` dan hanya memeriksa OTP jika tabel sesi OTP sudah ada; `get_admin_questions()` di produksi saat ini hanya memeriksa role admin dan belum memeriksa OTP. Karena tabel OTP belum ada dan Edge Function belum terdaftar di produksi, operasi admin belum dilindungi OTP pada level backend. Migrasi OTP pada PR #4 menambahkan pemeriksaan OTP ke RPC dan kebijakan admin, tetapi masih staged dan belum diterapkan.
 - Supabase Auth Leaked Password Protection belum aktif.
 - Role anon masih memiliki grant SELECT tingkat tabel pada beberapa tabel privat seperti profil, riwayat ujian, transaksi, dan langganan. RLS saat ini membatasi baris, tetapi grant harus diperketat dengan prinsip least privilege dan diuji ulang.
 - Terdapat beberapa kebijakan RLS permissive yang tumpang tindih; tinjau dampak keamanan dan performanya, jangan menghapus kebijakan tanpa uji regresi.
