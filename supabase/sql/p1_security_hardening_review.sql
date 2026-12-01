@@ -27,6 +27,39 @@ revoke all privileges
   on table public.profiles, public.exam_attempts, public.payment_orders, public.user_subscriptions
   from anon;
 
+-- Table-level REVOKE does not remove independent column-level grants.
+-- Remove anonymous column DML on all reviewed tables, and remove all anonymous
+-- column SELECT on participant-private tables. Keep published content SELECT
+-- paths on questions/materials; RLS and existing safe-column grants still apply.
+do $
+declare
+  r record;
+begin
+  for r in
+    select table_name,
+           string_agg(format('%I', column_name), ', ' order by ordinal_position) as cols
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name in (
+        'questions','learning_materials','profiles','exam_attempts',
+        'payment_orders','user_subscriptions'
+      )
+    group by table_name
+  loop
+    if r.table_name in ('questions','learning_materials') then
+      execute format(
+        'revoke insert (%1$s), update (%1$s), references (%1$s) on table public.%2$I from anon',
+        r.cols, r.table_name
+      );
+    else
+      execute format(
+        'revoke select (%1$s), insert (%1$s), update (%1$s), references (%1$s) on table public.%2$I from anon',
+        r.cols, r.table_name
+      );
+    end if;
+  end loop;
+end $;
+
 -- Questions/materials: authenticated admin CRUD remains available through existing
 -- RLS policies ("Admins manage questions" / "Admins manage materials").
 -- Remove privileges not required for ordinary CRUD.
@@ -51,6 +84,37 @@ revoke insert, update, delete, truncate, references, trigger
   on table public.payment_orders, public.user_subscriptions
   from authenticated;
 
+-- Remove authenticated column-level write grants where table-level writes are revoked.
+-- Preserve authenticated SELECT of a participant's own attempt/order/subscription.
+do $
+declare
+  r record;
+begin
+  for r in
+    select table_name,
+           string_agg(format('%I', column_name), ', ' order by ordinal_position) as cols
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name in ('questions','learning_materials','profiles','exam_attempts','payment_orders','user_subscriptions')
+    group by table_name
+  loop
+    if r.table_name in ('questions','learning_materials','profiles') then
+      execute format(
+        'revoke references (%1$s) on table public.%2$I from authenticated',
+        r.cols, r.table_name
+      );
+    elsif r.table_name in ('exam_attempts','payment_orders','user_subscriptions') then
+      execute format(
+        'revoke insert (%1$s), update (%1$s), references (%1$s) on table public.%2$I from authenticated',
+        r.cols, r.table_name
+      );
+    end if;
+  end loop;
+end $;
+
+-- Raw payment-provider payload is not used by the admin transaction list or candidate UI.
+revoke select (provider_payload) on table public.payment_orders from anon, authenticated;
+
 -- Keep all SECURITY DEFINER functions out of public/temporary schemas during resolution.
 -- Each function body uses schema-qualified references to public/auth objects.
 alter function public.apply_payment_notification(text, text, jsonb) set search_path = '';
@@ -63,7 +127,7 @@ alter function public.submit_exam_attempt(text, text, jsonb, integer) set search
 -- admin_list_students(text,integer,integer) already has search_path = ''.
 
 -- Guardrails: fail the review transaction if unexpected direct-write grants remain.
-do $$
+do $
 declare
   v_bad integer;
 begin
@@ -96,7 +160,20 @@ begin
   if v_bad <> 0 then
     raise exception 'P1 privilege review failed: % unexpected table privileges remain', v_bad;
   end if;
-end $$;
+
+  if has_column_privilege('anon','public.questions','correct_answer','INSERT')
+     or has_column_privilege('anon','public.questions','correct_answer','UPDATE')
+     or has_column_privilege('anon','public.questions','explanation','INSERT')
+     or has_column_privilege('anon','public.questions','option_scores','UPDATE')
+     or has_column_privilege('anon','public.exam_attempts','answers','SELECT')
+     or has_column_privilege('anon','public.payment_orders','provider_payload','SELECT')
+     or has_column_privilege('authenticated','public.exam_attempts','answers','INSERT')
+     or has_column_privilege('authenticated','public.payment_orders','provider_payload','SELECT')
+     or has_column_privilege('authenticated','public.user_subscriptions','status','UPDATE')
+     or has_column_privilege('authenticated','public.questions','correct_answer','SELECT') then
+    raise exception 'P1 privilege review failed: unexpected column privilege remains';
+  end if;
+end $;
 
 -- Verify search_path hardening inside this transaction.
 do $$
