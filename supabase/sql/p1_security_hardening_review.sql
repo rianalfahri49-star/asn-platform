@@ -112,7 +112,11 @@ begin
   end loop;
 end $;
 
--- Raw payment-provider payload is not used by the admin transaction list or candidate UI.
+-- Restrict payment order reads to fields used by the transaction list. The raw provider
+-- payload is intentionally server-only; revoke table-wide SELECT before column grants.
+revoke select on table public.payment_orders from authenticated;
+grant select (id, user_id, order_id, package_id, amount, status, created_at, paid_at)
+  on table public.payment_orders to authenticated;
 revoke select (provider_payload) on table public.payment_orders from anon, authenticated;
 
 -- Keep all SECURITY DEFINER functions out of public/temporary schemas during resolution.
@@ -169,6 +173,7 @@ begin
      or has_column_privilege('anon','public.payment_orders','provider_payload','SELECT')
      or has_column_privilege('authenticated','public.exam_attempts','answers','INSERT')
      or has_column_privilege('authenticated','public.payment_orders','provider_payload','SELECT')
+     or not has_column_privilege('authenticated','public.payment_orders','order_id','SELECT')
      or has_column_privilege('authenticated','public.user_subscriptions','status','UPDATE')
      or has_column_privilege('authenticated','public.questions','correct_answer','SELECT') then
     raise exception 'P1 privilege review failed: unexpected column privilege remains';
