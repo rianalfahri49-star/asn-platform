@@ -26,6 +26,7 @@
 4. Several SECURITY DEFINER functions still use `search_path=public` or `public, pg_temp`: `apply_payment_notification`, `get_admin_questions`, `get_exam_review`, `get_leaderboard`, `handle_new_user`, `record_exam_daily_activity`, and `submit_exam_attempt`. Their function bodies were inspected and application/auth relations are schema-qualified, so pinning `search_path='' ` is proposed.
 5. Supabase Security Advisor reports leaked-password protection disabled. Needs separate review of Auth settings and impact on sign-up/password-reset.
 6. Website Admin's question page reads questions through `get_admin_questions()`, but its create/update/delete/import actions use direct table DML. This remains dependent on the admin-only RLS policy and must become OTP-gated together with APK Admin. The RPC currently omits `option_scores`; admin TKP scoring workflows need a separate contract review before changing its return signature.
+7. OTP session revocation on logout is not implemented. The Edge Function has `send`, `verify`, and `status` actions only; Website Admin and APK Admin sign out without deleting the `admin_verified_sessions` row. Backend access is still bounded by JWT validity and the 8-hour OTP session expiry, but explicit revoke-on-logout should be added and tested before P1 sign-off.
 
 ## Current positive controls
 
@@ -84,7 +85,7 @@ The review SQL now removes both table-level and independent column-level grants.
 7. Admin with password but no verified session is denied at RPC and RLS boundaries.
 8. Admin with verified session can access allowed admin RPC/table operations.
 9. Expired/revoked session denied in Website Admin and APK Admin.
-10. Verify logout, token refresh, new auth session, and concurrent OTP verify attempts.
+10. Verify logout revokes the current verified-session row; token refresh, new auth session, and concurrent OTP verify attempts.
 11. Verify APK and website use identical Edge Function and session row, with no duplicate OTP implementation.
 
 ## Validation and rollout gates
