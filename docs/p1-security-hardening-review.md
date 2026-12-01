@@ -54,18 +54,18 @@
 | 20261119003556 | protect_question_answer_keys | no exact file | reconstruct source |
 | 20261119003612 | limit_question_column_visibility | no exact file | reconstruct source |
 | 20261119003651 | hide_question_explanations_from_candidates | no exact file | reconstruct source |
-| 20261122153349 | admin_student_directory | no exact file | reconstruct source |
+| 20261122153349 | admin_student_directory | `202611220004_admin_student_directory.sql` exists on `feat/admin-mobile-flutter` only | source recovered from sibling branch; compare exact contents against live function and restore to canonical migration set after review |
 | 20261124023656 | tighten_admin_question_policy | 202611240001_tighten_admin_question_policy.sql | name/version mapping |
 | 20261124023756 | optimize_auth_rls_predicates | 202611240002_optimize_auth_rls_predicates.sql | name/version mapping |
 | 20261124023804 | finalize_admin_rls_initplan | 202611240003_finalize_admin_rls_initplan.sql | name/version mapping |
 | 20261126005040 | student_daily_goal_and_streak | 202611260001_student_daily_goal_and_streak.sql | name/version mapping |
 
-The OTP file `202611240004_admin_email_otp.sql` and analytics file `202611280001_admin_read_analytics.sql` are staged repository files, not among the 18 production migration records. Do not apply them as part of this audit.
+The OTP file `202611240004_admin_email_otp.sql` and analytics file `202611280001_admin_read_analytics.sql` are staged repository files, not among the 18 production migration records. Do not apply them as part of this audit. The `admin_student_directory` migration source was recovered from the older `feat/admin-mobile-flutter` branch; it is not present in the current PR #4 integration branch. The other six unmatched DB migration names still have no exact source file in the inspected branches or commit-message search.
 
 ## Proposed grants policy
 
-- `anon`: remove all write/administer privileges. Retain only public SELECT paths already required for published free questions/materials, subject to existing column grants and RLS.
-- `authenticated`: keep profile SELECT/INSERT/UPDATE for own profile; keep SELECT on own attempts/orders/subscriptions; remove direct writes to attempts, orders, subscriptions; keep question/material CRUD for admin-only RLS; remove TRUNCATE/REFERENCES/TRIGGER.
+- `anon`: remove all table-level and column-level write/administer privileges. Remove column-level reads from participant-private tables. Retain only public SELECT paths already required for published free questions/materials, subject to existing column grants and RLS.
+- `authenticated`: keep profile SELECT/INSERT/UPDATE for own profile; keep SELECT on own attempts/subscriptions; restrict payment-order SELECT to the eight fields used by the transaction UI (excluding raw `provider_payload`); remove direct writes to attempts, orders, subscriptions; keep question/material CRUD for admin-only RLS; remove TRUNCATE/REFERENCES/TRIGGER and unnecessary column-level REFERENCES.
 - Keep existing RLS policies unless their authorization is being deliberately replaced with OTP-gated versions after OTP tests.
 - Payment/subscription writes remain server-side only. Website remains free-only; no checkout is introduced.
 
