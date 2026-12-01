@@ -178,6 +178,29 @@ begin
      or has_column_privilege('authenticated','public.questions','correct_answer','SELECT') then
     raise exception 'P1 privilege review failed: unexpected column privilege remains';
   end if;
+
+  select count(*) into v_bad
+  from information_schema.column_privileges
+  where table_schema = 'public'
+    and table_name in (
+      'questions','learning_materials','profiles','exam_attempts',
+      'payment_orders','user_subscriptions'
+    )
+    and grantee = 'anon'
+    and privilege_type in ('INSERT','UPDATE','REFERENCES');
+  if v_bad <> 0 then
+    raise exception 'P1 privilege review failed: % anonymous column write/reference grants remain', v_bad;
+  end if;
+
+  select count(*) into v_bad
+  from information_schema.column_privileges
+  where table_schema = 'public'
+    and table_name in ('exam_attempts','payment_orders','user_subscriptions')
+    and grantee = 'authenticated'
+    and privilege_type in ('INSERT','UPDATE','REFERENCES');
+  if v_bad <> 0 then
+    raise exception 'P1 privilege review failed: % authenticated direct-write column grants remain', v_bad;
+  end if;
 end $;
 
 -- Verify search_path hardening inside this transaction.
