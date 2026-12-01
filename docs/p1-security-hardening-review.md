@@ -9,7 +9,7 @@
 ### High risk
 
 1. **Admin OTP is not enforced by production database yet.** Production has neither `public.admin_email_otp_challenges` nor `public.admin_verified_sessions`; the Edge Function is not deployed. Current admin-only RPCs/policies use trusted `app_metadata.role=admin` but are not yet OTP-gated. The UI's OTP flow is not a backend security boundary.
-2. **Excessive table grants.** `anon` has write/administrative privileges on application tables including profiles, exam attempts, questions/materials, payment orders, and subscriptions. `authenticated` has unnecessary TRUNCATE/REFERENCES/TRIGGER on these tables, and direct DML on exam/payment/subscription tables. RLS remains enabled, but RLS does not govern TRUNCATE.
+2. **Excessive table and column grants.** `anon` has table-level write/administrative privileges on application tables including profiles, exam attempts, questions/materials, payment orders, and subscriptions. Independent column-level grants also allow `anon` to INSERT/UPDATE/REFERENCES sensitive question columns (`correct_answer`, `explanation`, `option_scores`) and to SELECT private columns such as `exam_attempts.answers` and `payment_orders.provider_payload`. These paths are currently blocked by RLS where no anon policy exists, but the grants violate least privilege and increase the impact of a future policy regression. `authenticated` has unnecessary TRUNCATE/REFERENCES/TRIGGER and direct DML on exam/payment/subscription tables. RLS does not govern TRUNCATE.
 3. **Migration source reconciliation incomplete.** Supabase has 18 records; branch has 17 SQL migration files. Seven DB record names have no one-to-one filename match:
    - `harden_function_permissions`
    - `secure_cat_exam_submission`
@@ -30,7 +30,7 @@
 ## Current positive controls
 
 - RLS is enabled on the reviewed public application tables.
-- `questions.correct_answer`, `questions.explanation`, and `questions.option_scores` are not directly selectable by `anon` or `authenticated` according to column-privilege checks.
+- `questions.correct_answer`, `questions.explanation`, and `questions.option_scores` are not directly selectable by `anon` or `authenticated` according to column-privilege checks. However, `anon` still has column-level INSERT/UPDATE/REFERENCES grants on those fields; the review SQL explicitly revokes these.
 - `get_admin_questions()` denies non-admin JWT role and its EXECUTE grant is not public/anon.
 - `get_exam_review(uuid)` checks that the attempt belongs to `auth.uid()`.
 - `submit_exam_attempt(...)` requires an authenticated user, validates payload structure, question IDs, duplicate IDs, and scores.
@@ -71,7 +71,7 @@ The OTP file `202611240004_admin_email_otp.sql` and analytics file `202611280001
 
 ## Proposed RPC hardening
 
-The review SQL pins all public SECURITY DEFINER functions to an empty search_path. `admin_list_students(text,integer,integer)` already has an empty search_path. No function body/return contract is changed in this pass. EXECUTE grants are preserved: anon access to opt-in leaderboard only; authenticated access to student/admin RPCs as currently defined; server-only payment/OTP helpers remain service-role only.
+The review SQL now removes both table-level and independent column-level grants. It also removes access to raw `payment_orders.provider_payload` for client roles (not used by the current admin transaction UI) and pins all public SECURITY DEFINER functions to an empty search_path. `admin_list_students(text,integer,integer)` already has an empty search_path. No function body/return contract is changed in this pass. EXECUTE grants are preserved: anon access to opt-in leaderboard only; authenticated access to student/admin RPCs as currently defined; server-only payment/OTP helpers remain service-role only.
 
 ## OTP test plan (non-production only)
 
