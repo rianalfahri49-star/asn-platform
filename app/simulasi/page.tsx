@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowLeft, CheckCircle2, Clock3, Flag, LoaderCircle, RotateCcw } from "lucide-react";
 import { getExamReviewAction, submitExamAction, type ExamReviewItem, type RawExamAnswer } from "./actions";
@@ -59,6 +59,7 @@ export default function SimulasiPage() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [review, setReview] = useState<ExamReviewItem[]>([]);
+  const deadlineRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     if (!db) {
@@ -118,7 +119,11 @@ export default function SimulasiPage() {
     }));
 
     const sessionLimit = Math.min(MAX_LIMIT, questions.length * SECONDS_PER_QUESTION);
-    const response = await submitExamAction(rawAnswers, sessionLimit - remaining);
+    const remainingAtSubmit = deadlineRef.current === null
+      ? remaining
+      : Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000));
+    const elapsedSeconds = Math.min(sessionLimit, Math.max(0, sessionLimit - remainingAtSubmit));
+    const response = await submitExamAction(rawAnswers, elapsedSeconds);
     if (!response.success) {
       setError(response.error);
       setSubmitting(false);
@@ -137,16 +142,25 @@ export default function SimulasiPage() {
   }, [answers, done, marked, questions, remaining, submitting]);
 
   useEffect(() => {
-    if (!started || done || submitting) return;
-    if (remaining <= 0) {
+    if (!started || done || submitting || deadlineRef.current === null) return;
+    const updateRemaining = () => {
+      const deadline = deadlineRef.current;
+      if (deadline === null) return;
+      setRemaining(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    };
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(timer);
+  }, [started, done, submitting]);
+
+  useEffect(() => {
+    if (started && !done && !submitting && remaining <= 0 && deadlineRef.current !== null) {
       void finish();
-      return;
     }
-    const timer = window.setTimeout(() => setRemaining((value) => value - 1), 1000);
-    return () => window.clearTimeout(timer);
   }, [started, done, submitting, remaining, finish]);
 
   function reset() {
+    deadlineRef.current = null;
     setAnswers({});
     setMarked([]);
     setIdx(0);
@@ -205,7 +219,7 @@ export default function SimulasiPage() {
             {!isAuthenticated && <p className="mt-4 text-sm text-amber-700">Masuk terlebih dahulu untuk memulai dan menyimpan hasil simulasi. <Link href="/masuk?next=/simulasi" className="font-bold underline">Masuk / daftar</Link></p>}
             <button
               disabled={!questions.length || loading || !isAuthenticated}
-              onClick={() => setStarted(true)}
+              onClick={() => { deadlineRef.current = Date.now() + remaining * 1000; setStarted(true); }}
               className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-40"
             >
               {loading && <LoaderCircle className="animate-spin" size={17} />}
