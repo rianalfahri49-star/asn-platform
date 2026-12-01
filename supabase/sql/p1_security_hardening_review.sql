@@ -31,7 +31,7 @@ revoke all privileges
 -- Remove anonymous column DML on all reviewed tables, and remove all anonymous
 -- column SELECT on participant-private tables. Keep published content SELECT
 -- paths on questions/materials; RLS and existing safe-column grants still apply.
-do $
+do $$
 declare
   r record;
 begin
@@ -58,7 +58,7 @@ begin
       );
     end if;
   end loop;
-end $;
+end $$;
 
 -- Questions/materials: authenticated admin CRUD remains available through existing
 -- RLS policies ("Admins manage questions" / "Admins manage materials").
@@ -86,7 +86,7 @@ revoke insert, update, delete, truncate, references, trigger
 
 -- Remove authenticated column-level write grants where table-level writes are revoked.
 -- Preserve authenticated SELECT of a participant's own attempt/order/subscription.
-do $
+do $$
 declare
   r record;
 begin
@@ -110,7 +110,7 @@ begin
       );
     end if;
   end loop;
-end $;
+end $$;
 
 -- Restrict payment order reads to fields used by the transaction list. The raw provider
 -- payload is intentionally server-only; revoke table-wide SELECT before column grants.
@@ -131,7 +131,7 @@ alter function public.submit_exam_attempt(text, text, jsonb, integer) set search
 -- admin_list_students(text,integer,integer) already has search_path = ''.
 
 -- Guardrails: fail the review transaction if unexpected direct-write grants remain.
-do $
+do $$
 declare
   v_bad integer;
 begin
@@ -201,7 +201,7 @@ begin
   if v_bad <> 0 then
     raise exception 'P1 privilege review failed: % authenticated direct-write column grants remain', v_bad;
   end if;
-end $;
+end $$;
 
 -- Verify search_path hardening inside this transaction.
 do $$
