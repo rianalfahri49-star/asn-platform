@@ -140,7 +140,7 @@ export default function LatihanPage() {
   }
 
   if (loading && !questions.length) {
-    return <main className="grid min-h-screen place-items-center"><LoaderCircle className="animate-spin text-blue-600" /></main>;
+    return <main className="celadon-app grid min-h-screen place-items-center"><LoaderCircle className="animate-spin text-blue-600" /></main>;
   }
 
   return (
