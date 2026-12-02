@@ -326,11 +326,51 @@ begin
   end if;
 
   -- Intentional public endpoint: opt-in leaderboard only.
+  if not has_function_privilege('authenticated','public.admin_list_students(text,integer,integer)','EXECUTE')
+     or not has_function_privilege('authenticated','public.get_admin_questions()','EXECUTE')
+     or not has_function_privilege('authenticated','public.get_exam_review(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.submit_exam_attempt(text,text,jsonb,integer)','EXECUTE') then
+    raise exception 'P1 function review failed: required authenticated RPC grants are missing';
+  end if;
+
+  if not has_function_privilege('service_role','public.apply_payment_notification(text,text,jsonb)','EXECUTE')
+     or has_function_privilege('anon','public.handle_new_user()','EXECUTE')
+     or has_function_privilege('authenticated','public.handle_new_user()','EXECUTE')
+     or has_function_privilege('anon','public.record_exam_daily_activity()','EXECUTE')
+     or has_function_privilege('authenticated','public.record_exam_daily_activity()','EXECUTE') then
+    raise exception 'P1 function review failed: server-only or trigger function grants are incorrect';
+  end if;
+
+  if to_regprocedure('private.is_admin_email_otp_verified()') is not null then
+    if has_function_privilege('anon','private.is_admin_email_otp_verified()','EXECUTE')
+       or has_function_privilege('public','private.is_admin_email_otp_verified()','EXECUTE')
+       or not has_function_privilege('authenticated','private.is_admin_email_otp_verified()','EXECUTE') then
+      raise exception 'P1 function review failed: verified-admin helper EXECUTE grants are incorrect';
+    end if;
+  end if;
+
+  if to_regprocedure('public.admin_create_email_otp_challenge(uuid,uuid,text)') is not null then
+    if has_function_privilege('anon','public.admin_create_email_otp_challenge(uuid,uuid,text)','EXECUTE')
+       or has_function_privilege('authenticated','public.admin_create_email_otp_challenge(uuid,uuid,text)','EXECUTE')
+       or not has_function_privilege('service_role','public.admin_create_email_otp_challenge(uuid,uuid,text)','EXECUTE') then
+      raise exception 'P1 function review failed: OTP challenge creation EXECUTE grants are incorrect';
+    end if;
+  end if;
+
+  if to_regprocedure('public.admin_increment_email_otp_attempt(uuid)') is not null then
+    if has_function_privilege('anon','public.admin_increment_email_otp_attempt(uuid)','EXECUTE')
+       or has_function_privilege('authenticated','public.admin_increment_email_otp_attempt(uuid)','EXECUTE')
+       or not has_function_privilege('service_role','public.admin_increment_email_otp_attempt(uuid)','EXECUTE') then
+      raise exception 'P1 function review failed: OTP attempt counter EXECUTE grants are incorrect';
+    end if;
+  end if;
+
+  -- Intentional public endpoint: opt-in leaderboard only.
   if not has_function_privilege('anon','public.get_leaderboard()','EXECUTE')
      or not has_function_privilege('authenticated','public.get_leaderboard()','EXECUTE') then
     raise exception 'P1 function review failed: intentional opt-in leaderboard grants changed';
   end if;
-end $$;
+end $;
 
 -- Deliberately no persistent change.
 rollback;
