@@ -11,4 +11,7 @@ using (
 drop policy if exists "Admins can read all exam attempts" on public.exam_attempts;
 create policy "Admins can read all exam attempts" on public.exam_attempts
 for select to authenticated
-using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+using (
+  (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+  and (select private.is_admin_email_otp_verified())
+);
