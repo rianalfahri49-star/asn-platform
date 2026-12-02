@@ -1,36 +1,26 @@
--- P1 SECURITY HARDENING REVIEW — NOT A PRODUCTION MIGRATION.
--- This is a staging-only review script. It deliberately ROLLS BACK at the end.
--- Do not execute against production. Do not convert to COMMIT until:
--- (1) migration history is fully reconciled, (2) app CRUD flows are tested,
--- (3) Master Chat separately approves schema/security rollout.
---
--- Scope:
---   * Remove unnecessary anon write/administer privileges.
---   * Keep candidate SELECT access controlled by existing RLS and column grants.
---   * Keep authenticated admin CRUD for questions/materials (RLS remains admin-only).
---   * Remove direct candidate writes to exam attempts and subscription/payment records;
---     student exam submission remains through SECURITY DEFINER RPC.
---   * Pin SECURITY DEFINER search_path to empty; function bodies already schema-qualify
---     application/auth objects.
---
--- NOTE: This script does not create OTP tables, change policies, or enable OTP.
--- OTP remains a separate, un-applied migration and requires Master Chat approval.
+-- P1 SECURITY HARDENING REVIEW — STAGING ONLY; NOT A PRODUCTION MIGRATION.
+-- Execute only in a dedicated non-production database after staging approval.
+-- This script is transaction-wrapped and deliberately ends with ROLLBACK.
+-- It is a validation proposal, not a replacement for recovered historical migrations.
 
 begin;
 
--- No anonymous writes or table-administration privileges on application data.
+-- The seven application tables reviewed:
+-- questions, learning_materials, profiles, exam_attempts, payment_orders,
+-- user_subscriptions, user_study_activity.
+--
+-- anon may read only the existing published/free question and material rows.
+-- All other participant/private tables remain inaccessible to anon.
 revoke insert, update, delete, truncate, references, trigger
   on table public.questions, public.learning_materials
   from anon;
 
 revoke all privileges
-  on table public.profiles, public.exam_attempts, public.payment_orders, public.user_subscriptions
+  on table public.profiles, public.exam_attempts, public.payment_orders,
+           public.user_subscriptions, public.user_study_activity
   from anon;
 
--- Table-level REVOKE does not remove independent column-level grants.
--- Remove anonymous column DML on all reviewed tables, and remove all anonymous
--- column SELECT on participant-private tables. Keep published content SELECT
--- paths on questions/materials; RLS and existing safe-column grants still apply.
+-- Remove independent column-level grants as table REVOKE does not clear them.
 do $$
 declare
   r record;
@@ -42,7 +32,7 @@ begin
     where table_schema = 'public'
       and table_name in (
         'questions','learning_materials','profiles','exam_attempts',
-        'payment_orders','user_subscriptions'
+        'payment_orders','user_subscriptions','user_study_activity'
       )
     group by table_name
   loop
@@ -60,32 +50,25 @@ begin
   end loop;
 end $$;
 
--- Questions/materials: authenticated admin CRUD remains available through existing
--- RLS policies ("Admins manage questions" / "Admins manage materials").
--- Remove privileges not required for ordinary CRUD.
+-- Authenticated participants may retain own-row reads. Question/material CRUD remains
+-- available only through existing admin RLS policies (which the OTP migration hardens).
 revoke truncate, references, trigger
-  on table public.questions, public.learning_materials
+  on table public.questions, public.learning_materials, public.profiles,
+           public.exam_attempts, public.payment_orders, public.user_subscriptions,
+           public.user_study_activity
   from authenticated;
 
--- Profiles: preserve SELECT/INSERT/UPDATE for own profile and admin SELECT under RLS.
-revoke delete, truncate, references, trigger
-  on table public.profiles
+revoke delete on table public.profiles from authenticated;
+
+-- Candidate attempts, payment orders, subscriptions and study activity are read-only
+-- from client roles. Exam submission and study activity writes remain controlled by RPC/trigger.
+revoke insert, update, delete
+  on table public.exam_attempts, public.payment_orders, public.user_subscriptions,
+           public.user_study_activity
   from authenticated;
 
--- Exam attempts: preserve SELECT (own attempts and admin view under RLS).
--- Inserts continue through submit_exam_attempt(); updates/deletes are not client operations.
-revoke insert, update, delete, truncate, references, trigger
-  on table public.exam_attempts
-  from authenticated;
-
--- Payment/subscription records are read-only to clients; server-side payment processing
--- must use service_role / controlled backend RPC only.
-revoke insert, update, delete, truncate, references, trigger
-  on table public.payment_orders, public.user_subscriptions
-  from authenticated;
-
--- Remove authenticated column-level write grants where table-level writes are revoked.
--- Preserve authenticated SELECT of a participant's own attempt/order/subscription.
+-- Remove independent authenticated column-level REFERENCES and write grants for tables
+-- whose table-level write privileges were removed.
 do $$
 declare
   r record;
@@ -95,7 +78,10 @@ begin
            string_agg(format('%I', column_name), ', ' order by ordinal_position) as cols
     from information_schema.columns
     where table_schema = 'public'
-      and table_name in ('questions','learning_materials','profiles','exam_attempts','payment_orders','user_subscriptions')
+      and table_name in (
+        'questions','learning_materials','profiles','exam_attempts',
+        'payment_orders','user_subscriptions','user_study_activity'
+      )
     group by table_name
   loop
     if r.table_name in ('questions','learning_materials','profiles') then
@@ -103,7 +89,7 @@ begin
         'revoke references (%1$s) on table public.%2$I from authenticated',
         r.cols, r.table_name
       );
-    elsif r.table_name in ('exam_attempts','payment_orders','user_subscriptions') then
+    else
       execute format(
         'revoke insert (%1$s), update (%1$s), references (%1$s) on table public.%2$I from authenticated',
         r.cols, r.table_name
@@ -112,15 +98,32 @@ begin
   end loop;
 end $$;
 
--- Restrict payment order reads to fields used by the transaction list. The raw provider
--- payload is intentionally server-only; revoke table-wide SELECT before column grants.
-revoke select on table public.payment_orders from authenticated;
+-- Explicitly clear BOTH table-level and every column-level SELECT grant on payment_orders.
+-- Then restore only the eight columns actually selected by app/admin/data-view.tsx.
+revoke select on table public.payment_orders from anon, authenticated;
+do $$
+declare
+  v_cols text;
+begin
+  select string_agg(format('%I', column_name), ', ' order by ordinal_position)
+    into v_cols
+  from information_schema.columns
+  where table_schema = 'public' and table_name = 'payment_orders';
+
+  if v_cols is not null then
+    execute format(
+      'revoke select (%s) on table public.payment_orders from anon, authenticated',
+      v_cols
+    );
+  end if;
+end $$;
+
 grant select (id, user_id, order_id, package_id, amount, status, created_at, paid_at)
   on table public.payment_orders to authenticated;
-revoke select (provider_payload) on table public.payment_orders from anon, authenticated;
 
--- Keep all SECURITY DEFINER functions out of public/temporary schemas during resolution.
--- Each function body uses schema-qualified references to public/auth objects.
+-- Pin every application-owned SECURITY DEFINER function to an empty search_path.
+-- All application relations/auth helpers in their bodies are schema-qualified.
+alter function public.admin_list_students(text, integer, integer) set search_path = '';
 alter function public.apply_payment_notification(text, text, jsonb) set search_path = '';
 alter function public.get_admin_questions() set search_path = '';
 alter function public.get_exam_review(uuid) set search_path = '';
@@ -128,63 +131,47 @@ alter function public.get_leaderboard() set search_path = '';
 alter function public.handle_new_user() set search_path = '';
 alter function public.record_exam_daily_activity() set search_path = '';
 alter function public.submit_exam_attempt(text, text, jsonb, integer) set search_path = '';
--- admin_list_students(text,integer,integer) already has search_path = ''.
 
--- Guardrails: fail the review transaction if unexpected direct-write grants remain.
+-- When the staged OTP migration is installed, harden its helper/RPCs as well.
+do $$
+begin
+  if to_regprocedure('private.is_admin_email_otp_verified()') is not null then
+    alter function private.is_admin_email_otp_verified() set search_path = '';
+  end if;
+  if to_regprocedure('public.admin_create_email_otp_challenge(uuid,uuid,text)') is not null then
+    alter function public.admin_create_email_otp_challenge(uuid,uuid,text) set search_path = '';
+  end if;
+  if to_regprocedure('public.admin_increment_email_otp_attempt(uuid)') is not null then
+    alter function public.admin_increment_email_otp_attempt(uuid) set search_path = '';
+  end if;
+end $$;
+
+-- Assertions: anon has no table-level writes/admin privileges on any of the seven tables.
 do $$
 declare
   v_bad integer;
 begin
   select count(*) into v_bad
-  from (
-    select 'anon'::text as grantee, c.oid, p.privilege
-    from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
-    cross join (values ('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE'),('REFERENCES'),('TRIGGER')) p(privilege)
-    where n.nspname = 'public'
-      and c.relname in ('questions','learning_materials','profiles','exam_attempts','payment_orders','user_subscriptions')
-      and has_table_privilege('anon', c.oid, p.privilege)
-    union all
-    select 'authenticated', c.oid, p.privilege
-    from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
-    cross join (values ('TRUNCATE'),('REFERENCES'),('TRIGGER')) p(privilege)
-    where n.nspname = 'public'
-      and c.relname in ('questions','learning_materials','profiles','exam_attempts','payment_orders','user_subscriptions')
-      and has_table_privilege('authenticated', c.oid, p.privilege)
-    union all
-    select 'authenticated', c.oid, p.privilege
-    from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
-    cross join (values ('INSERT'),('UPDATE'),('DELETE')) p(privilege)
-    where n.nspname = 'public'
-      and c.relname in ('exam_attempts','payment_orders','user_subscriptions')
-      and has_table_privilege('authenticated', c.oid, p.privilege)
-  ) remaining;
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  cross join (values ('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE'),('REFERENCES'),('TRIGGER')) p(privilege)
+  where n.nspname = 'public'
+    and c.relname in (
+      'questions','learning_materials','profiles','exam_attempts',
+      'payment_orders','user_subscriptions','user_study_activity'
+    )
+    and has_table_privilege('anon', c.oid, p.privilege);
   if v_bad <> 0 then
-    raise exception 'P1 privilege review failed: % unexpected table privileges remain', v_bad;
+    raise exception 'P1 privilege review failed: % anonymous table write/admin grants remain', v_bad;
   end if;
 
-  if has_column_privilege('anon','public.questions','correct_answer','INSERT')
-     or has_column_privilege('anon','public.questions','correct_answer','UPDATE')
-     or has_column_privilege('anon','public.questions','explanation','INSERT')
-     or has_column_privilege('anon','public.questions','option_scores','UPDATE')
-     or has_column_privilege('anon','public.exam_attempts','answers','SELECT')
-     or has_column_privilege('anon','public.payment_orders','provider_payload','SELECT')
-     or has_column_privilege('authenticated','public.exam_attempts','answers','INSERT')
-     or has_column_privilege('authenticated','public.payment_orders','provider_payload','SELECT')
-     or not has_column_privilege('authenticated','public.payment_orders','order_id','SELECT')
-     or has_column_privilege('authenticated','public.user_subscriptions','status','UPDATE')
-     or has_column_privilege('authenticated','public.questions','correct_answer','SELECT') then
-    raise exception 'P1 privilege review failed: unexpected column privilege remains';
-  end if;
-
+  -- anon has no column-level write/reference grants on any reviewed table.
   select count(*) into v_bad
   from information_schema.column_privileges
   where table_schema = 'public'
     and table_name in (
       'questions','learning_materials','profiles','exam_attempts',
-      'payment_orders','user_subscriptions'
+      'payment_orders','user_subscriptions','user_study_activity'
     )
     and grantee = 'anon'
     and privilege_type in ('INSERT','UPDATE','REFERENCES');
@@ -192,18 +179,124 @@ begin
     raise exception 'P1 privilege review failed: % anonymous column write/reference grants remain', v_bad;
   end if;
 
+  -- authenticated has no table-level TRUNCATE/REFERENCES/TRIGGER on reviewed tables.
+  select count(*) into v_bad
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  cross join (values ('TRUNCATE'),('REFERENCES'),('TRIGGER')) p(privilege)
+  where n.nspname = 'public'
+    and c.relname in (
+      'questions','learning_materials','profiles','exam_attempts',
+      'payment_orders','user_subscriptions','user_study_activity'
+    )
+    and has_table_privilege('authenticated', c.oid, p.privilege);
+  if v_bad <> 0 then
+    raise exception 'P1 privilege review failed: % authenticated table admin grants remain', v_bad;
+  end if;
+
+  -- authenticated has no direct writes to attempts, payment, subscriptions or activity.
+  select count(*) into v_bad
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  cross join (values ('INSERT'),('UPDATE'),('DELETE')) p(privilege)
+  where n.nspname = 'public'
+    and c.relname in ('exam_attempts','payment_orders','user_subscriptions','user_study_activity')
+    and has_table_privilege('authenticated', c.oid, p.privilege);
+  if v_bad <> 0 then
+    raise exception 'P1 privilege review failed: % authenticated direct-write table grants remain', v_bad;
+  end if;
+
   select count(*) into v_bad
   from information_schema.column_privileges
   where table_schema = 'public'
-    and table_name in ('exam_attempts','payment_orders','user_subscriptions')
+    and table_name in ('exam_attempts','payment_orders','user_subscriptions','user_study_activity')
     and grantee = 'authenticated'
     and privilege_type in ('INSERT','UPDATE','REFERENCES');
   if v_bad <> 0 then
     raise exception 'P1 privilege review failed: % authenticated direct-write column grants remain', v_bad;
   end if;
+
+  -- Answer keys must never be directly selectable by candidate roles.
+  if has_column_privilege('anon','public.questions','correct_answer','SELECT')
+     or has_column_privilege('authenticated','public.questions','correct_answer','SELECT')
+     or has_column_privilege('anon','public.questions','explanation','SELECT')
+     or has_column_privilege('authenticated','public.questions','explanation','SELECT')
+     or has_column_privilege('anon','public.questions','option_scores','SELECT')
+     or has_column_privilege('authenticated','public.questions','option_scores','SELECT') then
+    raise exception 'P1 privilege review failed: question answer-key SELECT grant remains';
+  end if;
+
+  -- Anon may neither read nor write selected-answer payloads.
+  if has_column_privilege('anon','public.exam_attempts','answers','SELECT')
+     or has_column_privilege('anon','public.exam_attempts','answers','INSERT')
+     or has_column_privilege('anon','public.exam_attempts','answers','UPDATE')
+     or has_column_privilege('anon','public.exam_attempts','answers','REFERENCES') then
+    raise exception 'P1 privilege review failed: anonymous exam answers privilege remains';
+  end if;
+
+  -- Authenticated can read answers only through own-row RLS; it cannot write them directly.
+  if not has_column_privilege('authenticated','public.exam_attempts','answers','SELECT')
+     or has_column_privilege('authenticated','public.exam_attempts','answers','INSERT')
+     or has_column_privilege('authenticated','public.exam_attempts','answers','UPDATE')
+     or has_column_privilege('authenticated','public.exam_attempts','answers','REFERENCES') then
+    raise exception 'P1 privilege review failed: authenticated exam answers grants are not least-privilege';
+  end if;
+
+  -- Provider payload must be server-only for both client roles.
+  if has_column_privilege('anon','public.payment_orders','provider_payload','SELECT')
+     or has_column_privilege('anon','public.payment_orders','provider_payload','INSERT')
+     or has_column_privilege('anon','public.payment_orders','provider_payload','UPDATE')
+     or has_column_privilege('anon','public.payment_orders','provider_payload','REFERENCES')
+     or has_column_privilege('authenticated','public.payment_orders','provider_payload','SELECT')
+     or has_column_privilege('authenticated','public.payment_orders','provider_payload','INSERT')
+     or has_column_privilege('authenticated','public.payment_orders','provider_payload','UPDATE')
+     or has_column_privilege('authenticated','public.payment_orders','provider_payload','REFERENCES') then
+    raise exception 'P1 privilege review failed: provider_payload client privilege remains';
+  end if;
+
+  -- The admin transaction UI selects exactly these eight columns; no SELECT * is used.
+  if has_table_privilege('authenticated','public.payment_orders','SELECT')
+     or not has_column_privilege('authenticated','public.payment_orders','id','SELECT')
+     or not has_column_privilege('authenticated','public.payment_orders','user_id','SELECT')
+     or not has_column_privilege('authenticated','public.payment_orders','order_id','SELECT')
+     or not has_column_privilege('authenticated','public.payment_orders','package_id','SELECT')
+     or not has_column_privilege('authenticated','public.payment_orders','amount','SELECT')
+     or not has_column_privilege('authenticated','public.payment_orders','status','SELECT')
+     or not has_column_privilege('authenticated','public.payment_orders','created_at','SELECT')
+     or not has_column_privilege('authenticated','public.payment_orders','paid_at','SELECT')
+     or has_table_privilege('anon','public.payment_orders','SELECT') then
+    raise exception 'P1 privilege review failed: payment_orders SELECT grants do not match the allowlist';
+  end if;
+
+  select count(*) into v_bad
+  from information_schema.column_privileges
+  where table_schema = 'public'
+    and table_name = 'payment_orders'
+    and grantee = 'authenticated'
+    and privilege_type = 'SELECT'
+    and column_name not in ('id','user_id','order_id','package_id','amount','status','created_at','paid_at');
+  if v_bad <> 0 then
+    raise exception 'P1 privilege review failed: % unapproved payment_orders SELECT column grants remain', v_bad;
+  end if;
+
+  if has_table_privilege('anon','public.user_study_activity','SELECT')
+     or not has_table_privilege('authenticated','public.user_study_activity','SELECT') then
+    raise exception 'P1 privilege review failed: user_study_activity SELECT policy grants are incorrect';
+  end if;
+
+  -- Admin CRUD still needs the table-level question/material DML privileges;
+  -- OTP authorization is enforced by RLS, not by SQL grants.
+  if not has_table_privilege('authenticated','public.questions','INSERT')
+     or not has_table_privilege('authenticated','public.questions','UPDATE')
+     or not has_table_privilege('authenticated','public.questions','DELETE')
+     or not has_table_privilege('authenticated','public.learning_materials','INSERT')
+     or not has_table_privilege('authenticated','public.learning_materials','UPDATE')
+     or not has_table_privilege('authenticated','public.learning_materials','DELETE') then
+    raise exception 'P1 privilege review failed: authenticated admin CRUD grants were removed';
+  end if;
 end $$;
 
--- Verify search_path hardening inside this transaction.
+-- Assert search_path and EXECUTE grants for every application SECURITY DEFINER function.
 do $$
 declare
   v_bad integer;
@@ -211,18 +304,33 @@ begin
   select count(*) into v_bad
   from pg_proc p
   join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public'
+  where n.nspname in ('public','private')
     and p.prosecdef
-    and p.proname in (
-      'apply_payment_notification','get_admin_questions','get_exam_review',
-      'get_leaderboard','handle_new_user','record_exam_daily_activity',
-      'submit_exam_attempt','admin_list_students'
-    )
     and coalesce(array_to_string(p.proconfig, ','), '') not like '%search_path=""%';
   if v_bad <> 0 then
-    raise exception 'P1 search_path review failed: % SECURITY DEFINER functions are not pinned', v_bad;
+    raise exception 'P1 function review failed: % application SECURITY DEFINER functions lack empty search_path', v_bad;
+  end if;
+
+  if has_function_privilege('anon','public.admin_list_students(text,integer,integer)','EXECUTE')
+     or has_function_privilege('public','public.admin_list_students(text,integer,integer)','EXECUTE')
+     or has_function_privilege('anon','public.get_admin_questions()','EXECUTE')
+     or has_function_privilege('public','public.get_admin_questions()','EXECUTE')
+     or has_function_privilege('anon','public.submit_exam_attempt(text,text,jsonb,integer)','EXECUTE')
+     or has_function_privilege('public','public.submit_exam_attempt(text,text,jsonb,integer)','EXECUTE')
+     or has_function_privilege('anon','public.get_exam_review(uuid)','EXECUTE')
+     or has_function_privilege('public','public.get_exam_review(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.apply_payment_notification(text,text,jsonb)','EXECUTE')
+     or has_function_privilege('authenticated','public.apply_payment_notification(text,text,jsonb)','EXECUTE')
+     or has_function_privilege('public','public.apply_payment_notification(text,text,jsonb)','EXECUTE') then
+    raise exception 'P1 function review failed: an application RPC has an unexpected EXECUTE grant';
+  end if;
+
+  -- Intentional public endpoint: opt-in leaderboard only.
+  if not has_function_privilege('anon','public.get_leaderboard()','EXECUTE')
+     or not has_function_privilege('authenticated','public.get_leaderboard()','EXECUTE') then
+    raise exception 'P1 function review failed: intentional opt-in leaderboard grants changed';
   end if;
 end $$;
 
--- Deliberately no persistent change. Use only in a disposable/staging database.
+-- Deliberately no persistent change.
 rollback;
