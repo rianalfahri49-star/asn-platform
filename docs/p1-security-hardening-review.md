@@ -1,97 +1,156 @@
-# P1 Security Hardening — Initial Audit & Review Plan
+# P1 Security Hardening — Follow-up Review
 
-**Status:** P1 in progress. This branch is based on PR #4 head `78b22442ef54aabab3e5e4fd5e6036ed437246d8`.
-**Production:** no changes made. No migration applied. No Edge Function deployed. No PR merged.
-**Scope approval:** Master Chat approved preparing grants/RLS and RPC hardening in a branch, migration source audit, and non-production OTP test preparation.
+**Status:** P1 IN PROGRESS. PR #8 remains draft and unmerged.
+**Branch:** `feature/p1-security-hardening`, based on PR #4 branch `feature/admin-console-integration`.
+**Production safety:** no SQL executed; no migration applied; no Edge Function deployed; no production secret/config changed.
+**Approval:** Master Chat approved preparing grants/RPC changes in a branch, migration audit, and non-production OTP testing only.
 
-## Executive findings
+## 1. Seven application tables and scope
 
-### High risk
+The production catalog contains exactly these seven application tables in `public`:
 
-1. **Admin OTP is not enforced by production database yet.** Production has neither `public.admin_email_otp_challenges` nor `public.admin_verified_sessions`; the Edge Function is not deployed. Current admin-only RPCs/policies use trusted `app_metadata.role=admin` but are not yet OTP-gated. The UI's OTP flow is not a backend security boundary.
-2. **Excessive table and column grants.** `anon` has table-level write/administrative privileges on application tables including profiles, exam attempts, questions/materials, payment orders, and subscriptions. Independent column-level grants also allow `anon` to INSERT/UPDATE/REFERENCES sensitive question columns (`correct_answer`, `explanation`, `option_scores`) and to SELECT private columns such as `exam_attempts.answers` and `payment_orders.provider_payload`. These paths are currently blocked by RLS where no anon policy exists, but the grants violate least privilege and increase the impact of a future policy regression. `authenticated` has unnecessary TRUNCATE/REFERENCES/TRIGGER and direct DML on exam/payment/subscription tables. RLS does not govern TRUNCATE.
-3. **Migration source reconciliation incomplete.** Supabase has 18 records; branch has 17 SQL migration files. Seven DB record names have no one-to-one filename match:
-   - `harden_function_permissions`
-   - `secure_cat_exam_submission`
-   - `validate_empty_cat_answer_payload`
-   - `protect_question_answer_keys`
-   - `limit_question_column_visibility`
-   - `hide_question_explanations_from_candidates`
-   - `admin_student_directory`
+| Table | Current purpose/access | Treatment in review SQL |
+|---|---|---|
+| `questions` | Published free questions for participants; admin CRUD; answer-key columns restricted | Preserve public safe-column SELECT; remove anon writes; preserve authenticated CRUD grants but RLS must require verified admin OTP |
+| `learning_materials` | Published free materials and active-subscriber premium content; admin CRUD | Preserve public published/free SELECT; remove anon writes; preserve authenticated CRUD grants but OTP-gate admin RLS |
+| `profiles` | Own profile read/insert/update; admin read | Remove all anon grants; preserve own-profile CRUD/read and admin read through RLS; no client DELETE |
+| `exam_attempts` | Own attempt reads; admin reads; writes through `submit_exam_attempt()` | Remove anon access and all client DML; preserve authenticated SELECT under owner/admin RLS |
+| `payment_orders` | Own order reads; admin transaction reads; server-side payment writes | Remove anon access and client writes; clear table-level AND all column-level SELECT before granting exactly eight columns to authenticated |
+| `user_subscriptions` | Own subscription reads; admin reads; server-side updates | Remove anon access and client writes; preserve authenticated SELECT under owner/admin RLS |
+| `user_study_activity` | Participant reads own study activity; trigger writes | Remove anon access and all authenticated writes; preserve authenticated SELECT under owner RLS |
 
-   Several may be bundled in later migrations. The exact SQL source for each must be reconstructed from Git history, PRs, and live catalog state. Do not replay or delete them.
+**Why `user_study_activity` was missing previously:** it was introduced by the later `202611260001_student_daily_goal_and_streak.sql` migration, after the original six-table review SQL was drafted. The omission is corrected in PR #8. It has no admin policy and is intentionally not made readable to administrators in this pass.
 
-### Medium risk
+### Payment order SELECT allowlist
 
-4. Several SECURITY DEFINER functions still use `search_path=public` or `public, pg_temp`: `apply_payment_notification`, `get_admin_questions`, `get_exam_review`, `get_leaderboard`, `handle_new_user`, `record_exam_daily_activity`, and `submit_exam_attempt`. Their function bodies were inspected and application/auth relations are schema-qualified, so pinning `search_path='' ` is proposed.
-5. Supabase Security Advisor reports leaked-password protection disabled. Needs separate review of Auth settings and impact on sign-up/password-reset.
-6. Website Admin's question page reads questions through `get_admin_questions()`, but its create/update/delete/import actions use direct table DML. This remains dependent on the admin-only RLS policy and must become OTP-gated together with APK Admin. The RPC currently omits `option_scores`; admin TKP scoring workflows need a separate contract review before changing its return signature.
-7. OTP session revocation on logout is not implemented. The Edge Function has `send`, `verify`, and `status` actions only; Website Admin and APK Admin sign out without deleting the `admin_verified_sessions` row. Backend access is still bounded by JWT validity and the 8-hour OTP session expiry, but explicit revoke-on-logout should be added and tested before P1 sign-off.
+The current `app/admin/data-view.tsx` transaction query selects exactly:
+`id, user_id, order_id, package_id, amount, status, created_at, paid_at`.
 
-## Current positive controls
+The review SQL now:
+1. revokes table-level SELECT from `anon` and `authenticated`;
+2. dynamically revokes SELECT on every payment-order column from both roles;
+3. grants SELECT on only those eight fields to `authenticated`;
+4. asserts that no other column SELECT grant remains and that `provider_payload` is unreadable to both client roles.
 
-- RLS is enabled on the reviewed public application tables.
-- `questions.correct_answer`, `questions.explanation`, and `questions.option_scores` are not directly selectable by `anon` or `authenticated` according to column-privilege checks. However, `anon` still has column-level INSERT/UPDATE/REFERENCES grants on those fields; the review SQL explicitly revokes these.
-- `get_admin_questions()` denies non-admin JWT role and its EXECUTE grant is not public/anon.
-- `get_exam_review(uuid)` checks that the attempt belongs to `auth.uid()`.
-- `submit_exam_attempt(...)` requires an authenticated user, validates payload structure, question IDs, duplicate IDs, and scores.
-- `get_leaderboard()` is intentionally executable by anon/authenticated and filters to profiles that opted in.
-- Admin Website and APK code call the same `admin-email-otp` Edge Function and Supabase project; APK does not contain service-role/Resend/pepper secrets.
+No `SELECT *` is used by the transaction view.
 
-## Migration reconciliation — current map
+## 2. Sensitive column assertions
 
-| DB version | DB name | Repository file candidate | Status |
+The review SQL now explicitly asserts:
+
+- `questions.correct_answer`, `questions.explanation`, `questions.option_scores`: no direct SELECT for `anon` or `authenticated`. Authenticated question INSERT/UPDATE remains available only for admin RLS, which is OTP-gated by the staged migration.
+- `exam_attempts.answers`: no anon SELECT or writes; authenticated SELECT is retained for own-attempt review and is row-limited by RLS; authenticated direct writes are denied.
+- `payment_orders.provider_payload`: no SELECT or client writes for either `anon` or `authenticated`.
+- All anonymous column-level INSERT/UPDATE/REFERENCES grants are removed across all seven tables.
+- All authenticated column-level INSERT/UPDATE/REFERENCES grants are removed from attempts, payment orders, subscriptions, and study activity.
+
+These are SQL privilege assertions. The corresponding owner/non-owner row-isolation tests still require staging.
+
+## 3. SECURITY DEFINER audit — complete inventory
+
+The database inventory found 14 SECURITY DEFINER functions outside system catalogs:
+
+### Application-owned functions in `public`
+
+All eight are owned by `postgres`. Application table and Auth references in their bodies are schema-qualified (`public.*`, `auth.*`); built-ins resolve from implicit `pg_catalog`. The review SQL pins all eight to `search_path = ''`.
+
+| Function | EXECUTE audience in production | Authorization / data boundary | Review |
 |---|---|---|---|
-| 20261117163336 | bank_soal | 202611170001_bank_soal.sql | name/version mapping |
-| 20261117163339 | platform_core | 202611170002_platform_core.sql | name/version mapping |
-| 20261117163341 | premium_access | 202611170003_premium_access.sql | name/version mapping |
-| 20261117163343 | seed_starter_content | 202611170004_seed_starter_content.sql | name/version mapping |
-| 20261117163345 | payment_atomic | 202611170005_payment_atomic.sql | name/version mapping |
-| 20261117163347 | admin_transactions | 202611170006_admin_transactions.sql | name/version mapping |
-| 20261117163349 | seed_pppk_materials | 202611170007_seed_pppk_materials.sql | name/version mapping |
-| 20261117163408 | harden_function_permissions | no exact file | reconstruct source |
-| 20261119003144 | secure_cat_exam_submission | no exact file | reconstruct source |
-| 20261119003331 | validate_empty_cat_answer_payload | no exact file | reconstruct source |
-| 20261119003556 | protect_question_answer_keys | no exact file | reconstruct source |
-| 20261119003612 | limit_question_column_visibility | no exact file | reconstruct source |
-| 20261119003651 | hide_question_explanations_from_candidates | no exact file | reconstruct source |
-| 20261122153349 | admin_student_directory | `202611220004_admin_student_directory.sql` exists on `feat/admin-mobile-flutter` only | source recovered from sibling branch; compare exact contents against live function and restore to canonical migration set after review |
-| 20261124023656 | tighten_admin_question_policy | 202611240001_tighten_admin_question_policy.sql | name/version mapping |
-| 20261124023756 | optimize_auth_rls_predicates | 202611240002_optimize_auth_rls_predicates.sql | name/version mapping |
-| 20261124023804 | finalize_admin_rls_initplan | 202611240003_finalize_admin_rls_initplan.sql | name/version mapping |
-| 20261126005040 | student_daily_goal_and_streak | 202611260001_student_daily_goal_and_streak.sql | name/version mapping |
+| `admin_list_students(text,integer,integer)` | authenticated, service_role | trusted `app_metadata.role=admin`; reads `auth.users`, profiles, attempts; old OTP check was conditional and fail-open | Fixed in staged OTP migration to require `private.is_admin_email_otp_verified()` unconditionally |
+| `get_admin_questions()` | authenticated, service_role | trusted app_metadata admin role; returns answer key and explanation | OTP check already present in staged OTP migration; empty search_path in review |
+| `get_exam_review(uuid)` | authenticated, service_role | requires auth.uid and selects attempt only where `exam_attempts.user_id=auth.uid()` | Owner-bound participant RPC; no admin OTP needed |
+| `submit_exam_attempt(text,text,jsonb,integer)` | authenticated, service_role | requires auth.uid; validates payload, IDs, duplicates, eligible published/free questions, score and duration; writes attempt for auth.uid | Intentional privileged participant RPC; no answer key returned |
+| `get_leaderboard()` | anon, authenticated, service_role | returns only aggregate results for profiles with `show_on_leaderboard=true` | Intentional public opt-in endpoint; Advisor warning retained as documented exception |
+| `apply_payment_notification(text,text,jsonb)` | service_role only | mutates pending order and creates subscription; no client EXECUTE | Server-only; payment-provider signature must be verified by trusted webhook before this RPC is called |
+| `handle_new_user()` | service_role only | trigger function creates profile for NEW auth user; copies only display name metadata | Trigger-only use; no client EXECUTE |
+| `record_exam_daily_activity()` | service_role only | trigger function updates activity for NEW exam attempt | Trigger-only use; no client EXECUTE |
 
-The OTP file `202611240004_admin_email_otp.sql` and analytics file `202611280001_admin_read_analytics.sql` are staged repository files, not among the 18 production migration records. Do not apply them as part of this audit. The `admin_student_directory` migration source was recovered from the older `feat/admin-mobile-flutter` branch; it is not present in the current PR #4 integration branch. The other six unmatched DB migration names still have no exact source file in the inspected branches or commit-message search.
+### Supabase-managed functions
 
-## Proposed grants policy
+| Schema | Functions | Owner/search_path | Treatment |
+|---|---|---|---|
+| `pgbouncer` | `get_auth(text)` | `supabase_admin`, empty search_path | Managed; no anon/auth/service EXECUTE |
+| `storage` | `protect_active_lifecycle_states()`, `reconcile_lifecycle_state(text,boolean)`, `wake_lifecycle_state()` | `supabase_storage_admin`, search_path pinned to `pg_catalog` | Managed; no client EXECUTE |
+| `vault` | `create_secret(...)`, `update_secret(...)` | `supabase_admin`, search_path `pg_catalog, pg_temp` | Managed; no anon/auth EXECUTE; not modified |
 
-- `anon`: remove all table-level and column-level write/administer privileges. Remove column-level reads from participant-private tables. Retain only public SELECT paths already required for published free questions/materials, subject to existing column grants and RLS.
-- `authenticated`: keep profile SELECT/INSERT/UPDATE for own profile; keep SELECT on own attempts/subscriptions; restrict payment-order SELECT to the eight fields used by the transaction UI (excluding raw `provider_payload`); remove direct writes to attempts, orders, subscriptions; keep question/material CRUD for admin-only RLS; remove TRUNCATE/REFERENCES/TRIGGER and unnecessary column-level REFERENCES.
-- Keep existing RLS policies unless their authorization is being deliberately replaced with OTP-gated versions after OTP tests.
-- Payment/subscription writes remain server-side only. Website remains free-only; no checkout is introduced.
+No custom `private` SECURITY DEFINER function exists in production yet. The staged OTP migration adds `private.is_admin_email_otp_verified()` with empty search_path, explicit role/session/expiry checks, and EXECUTE only for authenticated (needed by RLS policies). The schema is not exposed through the Data API.
 
-## Proposed RPC hardening
+### EXECUTE grants and Supabase Advisor
 
-The review SQL now removes both table-level and independent column-level grants. It also removes access to raw `payment_orders.provider_payload` for client roles (not used by the current admin transaction UI) and pins all public SECURITY DEFINER functions to an empty search_path. `admin_list_students(text,integer,integer)` already has an empty search_path. No function body/return contract is changed in this pass. EXECUTE grants are preserved: anon access to opt-in leaderboard only; authenticated access to student/admin RPCs as currently defined; server-only payment/OTP helpers remain service-role only.
+Current production Security Advisor results:
+- 1 anon SECURITY DEFINER warning: `get_leaderboard()` — intentional opt-in public leaderboard.
+- 5 authenticated SECURITY DEFINER warnings: `admin_list_students`, `get_admin_questions`, `get_exam_review`, `get_leaderboard`, `submit_exam_attempt`. These are intentional client RPCs with explicit authorization/ownership boundaries; the admin RPCs are OTP-gated in the staged migration.
+- 1 leaked-password-protection warning: Auth leaked-password protection is disabled.
 
-## OTP test plan (non-production only)
+The review SQL asserts no anon EXECUTE for privileged admin/student/payment RPCs, no public EXECUTE on them, and server-only execution for payment notification. The public leaderboard is explicitly allowlisted. Advisor warnings are not treated as automatically exploitable; the function-specific checks above determine intended audience and data boundary.
 
-1. Admin password sign-in → OTP challenge issued to verified admin email.
-2. Correct 6-digit OTP accepted once; second use rejected.
-3. Expired OTP (>5 minutes) rejected.
-4. Wrong OTP attempts 1–5 increment atomically; attempt 6 blocked.
-5. Resend cooldown (60 seconds) and account rate limit (5/15 minutes) enforced across sessions.
-6. Non-admin cannot send, verify, or query OTP status.
-7. Admin with password but no verified session is denied at RPC and RLS boundaries.
-8. Admin with verified session can access allowed admin RPC/table operations.
-9. Expired/revoked session denied in Website Admin and APK Admin.
-10. Verify logout revokes the current verified-session row; token refresh, new auth session, and concurrent OTP verify attempts.
-11. Verify APK and website use identical Edge Function and session row, with no duplicate OTP implementation.
+## 4. OTP: backend enforcement and logout
 
-## Validation and rollout gates
+The staged `202611240004_admin_email_otp.sql` migration already creates OTP challenge/session tables and OTP-gated RLS policies for admin reads/CRUD on:
+- profiles
+- exam_attempts
+- questions
+- learning_materials
+- payment_orders
+- user_subscriptions
 
-- No migration applied and no Edge Function deployed by this branch.
-- Run SQL review only in a disposable staging project; the supplied script ends with ROLLBACK.
-- Verify all candidate/student CRUD and admin CRUD flows after grant changes.
-- Re-run Supabase Security Advisor and table/function privilege checks.
-- Obtain separate Master Chat approval before production migration, secrets, Edge Function deployment, PR merge, or production promotion.
+Follow-up corrections in PR #8:
+1. `private.is_admin_email_otp_verified()` is fail-closed: non-admin role, missing/invalid session_id, missing session row, or expired session returns false.
+2. `admin_list_students()` now unconditionally calls the OTP helper. The old `to_regclass(...)` conditional was a fail-open bypass.
+3. `get_admin_questions()` retains explicit role + OTP checks because SECURITY DEFINER bypasses RLS.
+4. `202611280001_admin_read_analytics.sql` previously recreated profile/attempt admin policies with role-only checks after the OTP migration. PR #8 corrects those later policies to retain OTP checks.
+5. Edge Function `admin-email-otp` now has a `logout` action that consumes outstanding challenges for the current user/session and deletes the matching verified-session row.
+6. Website Admin uses a shared `signOutAdmin()` helper for dashboard, questions, materials, and the “use another account” flow. It requires successful server-side revocation before Auth sign-out.
+7. APK Admin `AdminAuthService.signOut()` calls the same Edge Function logout action before Auth sign-out.
+
+OTP policy remains: six digits, five-minute challenge, one-time consumption, maximum five failed attempts, 60-second resend cooldown, five requests per 15 minutes, and verified session expiry after eight hours.
+
+`user_study_activity` is participant-only and has no admin policy. No extra admin operation is introduced for it.
+
+## 5. Historical migration source reconstruction
+
+The six previously unmatched SQL sources were recovered exactly from `supabase_migrations.schema_migrations.statements` in production. Each record had one statement. Exact text is archived under `supabase/recovered_migrations/`, outside the active migrations directory.
+
+| Applied version | Ledger name | Recovery status |
+|---|---|---|
+| 20261117163408 | `harden_function_permissions` | Exact SQL recovered |
+| 20261119003144 | `secure_cat_exam_submission` | Exact SQL recovered |
+| 20261119003331 | `validate_empty_cat_answer_payload` | Exact SQL recovered |
+| 20261119003556 | `protect_question_answer_keys` | Exact SQL recovered |
+| 20261119003612 | `limit_question_column_visibility` | Exact SQL recovered |
+| 20261119003651 | `hide_question_explanations_from_candidates` | Exact SQL recovered |
+
+The additional `admin_student_directory` source is recovered from the existing sibling branch `feat/admin-mobile-flutter` and archived separately. Its filename timestamp differs from the applied DB ledger version; this provenance difference is documented.
+
+**Important:** recovered SQL is historical evidence, not a migration to replay. Some functions/policies were later changed. The archive must not be copied into `supabase/migrations/` or run. No replacement migration was guessed or created.
+
+## 6. Staging test plan — not yet executed
+
+The only connected project is production. No staging project/branch has been created because Supabase quoted a nonzero development-branch cost of **US$0.01344/hour** (about **US$9.80 for 30 days** if left running continuously). Creation requires user confirmation of the Plutonium organization and acceptance of this cost. No production secret will be copied; staging will use its own generated keys and separate email sender/OTP pepper secrets.
+
+Required staging tests:
+1. Candidate anon: published/free question and material safe columns only; no answer-key SELECT, no private profile/attempt/order/subscription/activity access.
+2. Candidate authenticated: own profile and own attempt/order/subscription/activity only; other users' rows denied.
+3. Candidate: `answers` read only for own attempt; direct attempt DML denied; submit RPC writes only under auth.uid.
+4. Candidate: cannot execute admin RPCs or admin table operations.
+5. Admin role without OTP: deny student directory RPC, question-key RPC, admin SELECT and admin CRUD across every admin policy.
+6. Admin role with wrong/missing/invalid session ID: deny.
+7. Admin with valid OTP session: allowed operations succeed; non-admin remains denied.
+8. Expired OTP challenge: verify fails and no session row is created.
+9. Expired verified session: status false and every admin RPC/RLS operation denied.
+10. Logout: outstanding challenge consumed and verified session row deleted; reuse of same access token is denied at RPC/RLS.
+11. One-time OTP: concurrent/double verification cannot create multiple successful sessions; used challenge cannot replay.
+12. Rate limits: five wrong attempts, resend cooldown, and account-level request limit.
+13. Website Admin and APK Admin use the same Edge Function, challenge table, and verified session row.
+14. Run Security Advisor on staging; classify remaining intentional SECURITY DEFINER warnings and confirm no critical/high findings.
+15. Test CRUD peserta/admin, question/material CRUD, transaction list (eight-column SELECT), and candidate exam submit/review end-to-end.
+
+## 7. Current execution and rollout boundaries
+
+- Grant/RPC review SQL updated for all seven tables and sensitive columns; not executed.
+- Six migration sources recovered and archived; not replayed.
+- OTP migration, analytics migration, Edge Function and client logout paths updated in PR #8 branch; not deployed.
+- No staging SQL or E2E test has run yet.
+- Production Auth leaked-password setting unchanged.
+- PR #8 remains draft. No merge, production migration, production Edge Function deploy, or production config change.
+- Separate Master Chat approval remains mandatory before production rollout or PR merge.
