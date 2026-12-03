@@ -265,6 +265,11 @@ class MainActivity : Activity() {
             render()
         }
 
+        val gallery = card(parent, surfaceColor, 18)
+        addText(gallery, "Galeri perangkat", 16f, inkColor, true, bottom = 7)
+        addText(gallery, "Lihat foto dan video yang tersedia di perangkat ini.", 13f, mutedColor, bottom = 12)
+        secondaryButton(gallery, "Buka galeri") { startActivity(Intent(this, GalleryActivity::class.java)) }
+
         addText(parent, "Pilih fokus belajar", 20f, inkColor, true, top = 25, bottom = 12)
         listOf(
             "TWK" to "Wawasan kebangsaan",
