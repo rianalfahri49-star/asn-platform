@@ -2,7 +2,7 @@
 
 **Status:** P1 IN PROGRESS. PR #8 remains draft and unmerged.
 **Branch:** `feature/p1-security-hardening`, based on PR #4 branch `feature/admin-console-integration`.
-**Production safety:** no SQL executed; no migration applied; no Edge Function deployed; no production secret/config changed.
+**Production safety:** no SQL, migration, Edge Function deployment, or secret/config change was made in production. All staging changes below are isolated to `suksescpns-staging`.
 **Approval:** Master Chat approved preparing grants/RPC changes in a branch, migration audit, and non-production OTP testing only.
 
 ## 1. Seven application tables and scope
@@ -124,33 +124,105 @@ The additional `admin_student_directory` source is recovered from the existing s
 
 **Important:** recovered SQL is historical evidence, not a migration to replay. Some functions/policies were later changed. The archive must not be copied into `supabase/migrations/` or run. No replacement migration was guessed or created.
 
-## 6. Staging test plan — not yet executed
+## 6. Staging environment, effective privilege evidence, and E2E status
 
-The only connected project is production. No staging project/branch has been created because Supabase quoted a nonzero development-branch cost of **US$0.01344/hour** (about **US$9.80 for 30 days** if left running continuously). Creation requires user confirmation of the Plutonium organization and acceptance of this cost. No production secret will be copied; staging will use its own generated keys and separate email sender/OTP pepper secrets.
+A separate Supabase project exists and is active:
+- Project: `suksescpns-staging`
+- Ref: `dnlrktjcgkpowzbmntss`
+- Region: Singapore (`ap-southeast-1`)
+- Production keys, secrets, and data were not copied.
 
-Required staging tests:
-1. Candidate anon: published/free question and material safe columns only; no answer-key SELECT, no private profile/attempt/order/subscription/activity access.
-2. Candidate authenticated: own profile and own attempt/order/subscription/activity only; other users' rows denied.
-3. Candidate: `answers` read only for own attempt; direct attempt DML denied; submit RPC writes only under auth.uid.
-4. Candidate: cannot execute admin RPCs or admin table operations.
-5. Admin role without OTP: deny student directory RPC, question-key RPC, admin SELECT and admin CRUD across every admin policy.
-6. Admin role with wrong/missing/invalid session ID: deny.
-7. Admin with valid OTP session: allowed operations succeed; non-admin remains denied.
-8. Expired OTP challenge: verify fails and no session row is created.
-9. Expired verified session: status false and every admin RPC/RLS operation denied.
-10. Logout: outstanding challenge consumed and verified session row deleted; reuse of same access token is denied at RPC/RLS.
-11. One-time OTP: concurrent/double verification cannot create multiple successful sessions; used challenge cannot replay.
-12. Rate limits: five wrong attempts, resend cooldown, and account-level request limit.
-13. Website Admin and APK Admin use the same Edge Function, challenge table, and verified session row.
-14. Run Security Advisor on staging; classify remaining intentional SECURITY DEFINER warnings and confirm no critical/high findings.
-15. Test CRUD peserta/admin, question/material CRUD, transaction list (eight-column SELECT), and candidate exam submit/review end-to-end.
+### Applied staging migrations
+
+The 16 active branch migrations and three earlier forward-only staging migrations were applied before this request. The additional migration below was created and applied only to staging:
+
+- `20261204120000_staging_effective_privilege_cleanup.sql`
+- Git commit adding migration: `d3c0f5a5956c2871142a5bb40c1ae2f31c5e89ed`
+
+It revokes client `TRUNCATE`, table/column `REFERENCES`, and `TRIGGER` privileges across all seven application tables; removes `DELETE` on profiles; and removes table-level plus independent column-level `SELECT` from anon on `exam_attempts`. It preserves authenticated profile INSERT/UPDATE and authenticated own-attempt SELECT. The migration contains effective-privilege assertions using `has_table_privilege` and `has_column_privilege`; the migration applied successfully, so its assertions passed.
+
+### Effective privilege results — before and after
+
+Before migration (read-only audit):
+- `authenticated` had `TRUNCATE`, `REFERENCES`, and `TRIGGER` on `questions`, `learning_materials`, and `profiles`.
+- `authenticated` had `DELETE` on `profiles`.
+- `anon` had table-level SELECT on `exam_attempts` and independent column SELECT grants including `answers`.
+- Other authenticated column-level REFERENCES grants existed across the seven tables.
+
+After migration (fresh effective-privilege query):
+
+| Effective privilege | anon | authenticated |
+|---|---:|---:|
+| TRUNCATE on each of seven app tables | false | false |
+| REFERENCES on each of seven app tables | false | false |
+| TRIGGER on each of seven app tables | false | false |
+| SELECT on `exam_attempts` table | false | true |
+| SELECT on every `exam_attempts` column | false | preserved for authenticated owner/admin RLS |
+| DELETE on `profiles` | false | false |
+| INSERT on `profiles` | false | true |
+| UPDATE on `profiles` | false | true |
+
+Additional column audit: `information_schema.column_privileges` reports zero client REFERENCES column grants for all seven tables and zero anon SELECT column grants on `exam_attempts`. The authenticated SELECT on attempts remains subject to existing owner/admin RLS; direct INSERT/UPDATE/DELETE remains revoked.
+
+Assertion output from the post-migration effective privilege query:
+
+| Assertion | Actual | Expected | Result |
+|---|---:|---:|---|
+| anon table SELECT on exam_attempts | false | false | PASS |
+| anon SELECT on exam_attempts.answers | false | false | PASS |
+| authenticated DELETE on profiles | false | false | PASS |
+| authenticated INSERT on profiles | true | true | PASS |
+| authenticated UPDATE on profiles | true | true | PASS |
+| authenticated TRUNCATE on questions | false | false | PASS |
+| authenticated TRUNCATE on learning_materials | false | false | PASS |
+| authenticated TRUNCATE on profiles | false | false | PASS |
+
+The migration also asserts all seven tables have no client TRUNCATE, table REFERENCES, or TRIGGER privileges and no client column REFERENCES privileges. Any violation raises an exception and aborts the migration.
+
+### Security Advisor — staging, 4 December 2026
+
+Fresh staging Security Advisor output after the migration:
+- INFO: `admin_email_otp_challenges` and `admin_verified_sessions` have RLS enabled without policies. This is intentional: both tables are inaccessible to anon/authenticated and service_role-only.
+- WARN: `get_leaderboard()` is SECURITY DEFINER and callable by anon/authenticated. This is an intentional public endpoint limited to profiles with `show_on_leaderboard=true`.
+- WARN: authenticated SECURITY DEFINER RPCs: `admin_list_students`, `get_admin_questions`, `get_exam_review`, `get_leaderboard`, and `submit_exam_attempt`. These are intentional client RPCs; admin RPCs require verified OTP, participant RPCs enforce ownership, and leaderboard is opt-in.
+- No remaining missing EXECUTE revoke or mutable search_path finding was returned.
+- Performance Advisor warnings remain tracked separately (RLS initplan / multiple permissive policies).
+
+### Edge Function staging status and secrets blocker
+
+- `admin-email-otp` is deployed to staging and reports `ACTIVE`, version 1, with JWT verification enabled.
+- Function ID: `ac1c4f24-8d8f-4ecf-8149-f17a3410fd4d`.
+- No Edge Functions were registered before deployment; the staging list now shows this function.
+- Required custom secrets are **not configured/verified**: `RESEND_API_KEY`, `OTP_FROM_EMAIL`, and `OTP_PEPPER`.
+- The available Supabase management actions in this session do not expose secret-setting capability. Configure these directly in the staging project's Edge Function secrets settings using a staging-only Resend API key, a verified staging sender/domain, and a newly generated staging-only pepper. Never paste these values into chat or copy production secrets.
+- Until configured, the function's send action returns a sender/configuration error. OTP E2E is blocked and is not claimed as passing.
+
+### E2E test matrix — not yet run
+
+No synthetic Auth identities or end-to-end HTTP invocation capability were available in this execution session. Therefore none of the following is reported as passed:
+
+1. anon participant access boundaries;
+2. authenticated participant own-profile and own-attempt row isolation;
+3. candidate submit CAT and review CAT through the app/API;
+4. admin role without OTP denied on student directory, question-key RPC, admin SELECT/CRUD;
+5. wrong/missing/invalid OTP session denied;
+6. valid OTP permits admin operations and non-admin remains denied;
+7. wrong, expired, replayed, concurrent, and max-attempt OTP cases;
+8. expired verified session denied across admin RPC/RLS;
+9. logout revokes server verified session before Auth sign-out and old access token cannot reuse it;
+10. admin CRUD for questions/materials and transaction allowlist read;
+11. Website Admin and APK Admin share the same Edge Function/session enforcement.
+
+The privilege migration and SQL assertions are verified. They are not substitutes for these application-level E2E tests.
 
 ## 7. Current execution and rollout boundaries
 
-- Grant/RPC review SQL updated for all seven tables and sensitive columns; not executed.
-- Six migration sources recovered and archived; not replayed.
-- OTP migration, analytics migration, Edge Function and client logout paths updated in PR #8 branch; not deployed.
-- No staging SQL or E2E test has run yet.
-- Production Auth leaked-password setting unchanged.
-- PR #8 remains draft. No merge, production migration, production Edge Function deploy, or production config change.
-- Separate Master Chat approval remains mandatory before production rollout or PR merge.
+- PR #8 remains **DRAFT and unmerged**. Master Chat approval is still required before merge or production rollout.
+- Four forward-only staging hardening migrations are now present in the PR branch; the fourth is `20261204120000_staging_effective_privilege_cleanup.sql`.
+- That fourth migration was applied only to staging; its effective privilege assertions passed.
+- The new migration file commit is `d3c0f5a5956c2871142a5bb40c1ae2f31c5e89ed`.
+- Staging Edge Function `admin-email-otp` is ACTIVE with JWT verification enabled; custom staging sender/pepper secrets remain unconfigured, so OTP E2E is blocked.
+- Staging Security Advisor output and before/after privilege evidence are recorded in section 6.
+- Full E2E matrix has not been run; no pass is claimed for OTP, logout/revocation, candidate CAT, admin CRUD, or transaction UI/API tests.
+- No production SQL, migration, Edge Function, secret, or config was changed.
+- PR #8 must remain draft until secrets are configured, synthetic identity E2E passes, and Master Chat completes the requested re-audit.
