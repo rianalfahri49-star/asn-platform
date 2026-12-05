@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, LoaderCircle, RotateCcw } from "lucide-react";
 import { getExamReviewAction, submitExamAction, type ExamReviewItem, type RawExamAnswer } from "../simulasi/actions";
-import { elapsedSeconds } from "../../lib/exam-timer.mjs";
+import { elapsedSeconds as getElapsedSeconds } from "../../lib/exam-timer.mjs";
 
 type Question = { id: string; category: "TWK" | "TIU" | "TKP"; topic: string; question: string; options: string[] };
 type Result = { attempt_id: string; total_questions: number; correct_answers: number; score: number };
@@ -90,7 +90,7 @@ export default function LatihanPage() {
     if (!started || finished) return;
     if (startedAtRef.current === null) return;
     const timer = window.setInterval(() => {
-      setSeconds(elapsedSeconds(startedAtRef.current as number));
+      setSeconds(getElapsedSeconds(startedAtRef.current as number));
     }, 1000);
     return () => window.clearInterval(timer);
   }, [started, finished]);
@@ -110,7 +110,7 @@ export default function LatihanPage() {
     const title = "Latihan " + (category === "SEMUA" ? "SKD" : category);
     const elapsedSeconds = startedAtRef.current === null
       ? seconds
-      : elapsedSeconds(startedAtRef.current);
+      : getElapsedSeconds(startedAtRef.current);
     const response = await submitExamAction(rawAnswers, elapsedSeconds, title, category === "SEMUA" ? "SKD" : category);
     if (!response.success) {
       setError(response.error);
