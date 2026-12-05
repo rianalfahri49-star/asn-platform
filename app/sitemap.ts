@@ -1,6 +1,19 @@
 import type { MetadataRoute } from "next";
-export default function sitemap():MetadataRoute.Sitemap{
- const base="https://suksescpns.vercel.app";
- const pages=["","/materi","/contoh-soal","/latihan","/simulasi","/paket","/peringkat","/kebijakan-privasi","/syarat-ketentuan"] as const;
- return pages.map(path=>({url:base+path,lastModified:new Date(),changeFrequency:path===""?("weekly" as const):("monthly" as const),priority:path===""?1:0.7}));
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const base = "https://suksescpns.vercel.app";
+  const pages = [
+    { path: "", priority: 1, changeFrequency: "weekly" as const },
+    { path: "/materi", priority: 0.9, changeFrequency: "weekly" as const },
+    { path: "/contoh-soal", priority: 0.9, changeFrequency: "weekly" as const },
+    { path: "/paket", priority: 0.6, changeFrequency: "monthly" as const },
+    { path: "/kebijakan-privasi", priority: 0.3, changeFrequency: "yearly" as const },
+    { path: "/syarat-ketentuan", priority: 0.3, changeFrequency: "yearly" as const },
+  ];
+
+  return pages.map(({ path, priority, changeFrequency }) => ({
+    url: `${base}${path}`,
+    changeFrequency,
+    priority,
+  }));
 }
