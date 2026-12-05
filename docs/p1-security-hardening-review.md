@@ -226,3 +226,55 @@ The privilege migration and SQL assertions are verified. They are not substitute
 - Full E2E matrix has not been run; no pass is claimed for OTP, logout/revocation, candidate CAT, admin CRUD, or transaction UI/API tests.
 - No production SQL, migration, Edge Function, secret, or config was changed.
 - PR #8 must remain draft until secrets are configured, synthetic identity E2E passes, and Master Chat completes the requested re-audit.
+
+
+## 8. Revalidasi auditor — 5 Desember 2026
+
+### Payment order column allowlist — fresh read-only SQL
+
+Read-only query dijalankan pada staging dnlrktjcgkpowzbmntss terhadap seluruh kolom payment_orders. Hasilnya:
+
+| Kolom | anon SELECT | authenticated SELECT | Expected | Result |
+|---|---:|---:|---|---|
+| id | false | true | allow | PASS |
+| user_id | false | true | allow | PASS |
+| order_id | false | true | allow | PASS |
+| package_id | false | true | allow | PASS |
+| amount | false | true | allow | PASS |
+| status | false | true | allow | PASS |
+| created_at | false | true | allow | PASS |
+| paid_at | false | true | allow | PASS |
+| payment_url | false | false | deny | PASS |
+| provider_payload | false | false | deny | PASS |
+
+Fresh assertion: all 10 columns matched the intended allowlist; anon has no SELECT on any payment-order column. This proves column privilege boundaries only, not candidate row isolation or UI/API E2E.
+
+### Current Advisor results
+
+Fresh Security Advisor check completed on 5 Dec:
+- WARN (1): anon can execute public.get_leaderboard(), the documented public opt-in leaderboard exception.
+- WARN (5): authenticated can execute admin_list_students, get_admin_questions, get_exam_review, get_leaderboard, and submit_exam_attempt. Keep these warnings open until negative authorization/ownership tests provide evidence for each RPC; do not revoke grants blindly because these are current client RPCs.
+- INFO (2): admin_email_otp_challenges and admin_verified_sessions have RLS enabled without client policies. Intentional service-role-only tables.
+- Security check status: complete.
+
+Fresh Performance Advisor check completed on 5 Dec:
+- WARN (7) auth_rls_initplan: policies on exam_attempts, learning_materials, payment_orders, profiles, questions, and user_subscriptions should be reviewed for wrapping auth function calls in scalar SELECTs.
+- WARN (6) multiple_permissive_policies: authenticated SELECT policies overlap on exam_attempts, learning_materials, payment_orders, profiles, questions, and user_subscriptions.
+- INFO (6) unused_index: OTP lookup, exam attempts, payment orders, questions, study activity, and subscriptions indexes currently report no usage.
+- Performance check status: complete. These are performance follow-ups, not proof of authorization failure. Do not change RLS policy semantics without Master Chat review.
+
+Fresh Health Advisor check completed on 5 Dec: no findings; check status complete.
+
+### Logout/revocation source reconciliation
+
+- PR #4 head at audit: 78b22442ef54aabab3e5e4fd5e6036ed437246d8. Its Edge Function source and admin UI do not yet include the shared server-side logout/revocation helper.
+- PR #8 head at audit: 8997cfcd23bca8c57de3ade1ef9a495f08a4dd7d. It contains action logout in admin-email-otp, app/admin/admin-session.ts which requires successful server revocation before Auth sign-out, and Website Admin route integration. APK Admin AdminAuthService.signOut() calls the same action before Auth sign-out.
+- The currently deployed staging Edge Function source also contains the logout action.
+- This is source-level verification only. No logout/replay/old-token E2E has passed. After Stage A passes, Master Chat must consolidate the PR #8 logout changes into PR #4 as the sole integration path; do not merge PR #8.
+
+### Current blockers and test status
+
+- The available Supabase connection in this session has no secret-create/set action and no Auth synthetic-user management or Edge Function HTTP invocation action. Secrets cannot be configured by this session. The last recorded status was that RESEND_API_KEY, OTP_FROM_EMAIL, and OTP_PEPPER were not configured; current secret presence cannot be independently re-read here.
+- No OTP email, valid/wrong/expired/replay, cooldown/rate-limit, verified-session expiry, logout/revocation, old-token, admin-without/with-OTP, candidate isolation, CAT submit/review, admin CRUD, or payment row-isolation E2E is claimed as passed.
+- Payment-order column allowlist SQL assertions passed as shown above.
+- No production operation was performed. PR #8 remains OPEN, DRAFT, NOT MERGED.
