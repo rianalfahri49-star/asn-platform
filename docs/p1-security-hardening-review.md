@@ -355,3 +355,78 @@ Read-only query ke `pg_proc`, ACL efektif, dan `pg_get_functiondef` mengonfirmas
 - OTP valid/salah/kedaluwarsa/replay, cooldown/rate limit, session expiry, logout/revocation, old token, admin tanpa/dengan OTP, candidate isolation, CAT lifecycle, admin CRUD, dan payment row-isolation tetap **NOT RUN** karena tidak tersedia synthetic Auth identities, HTTP invoke facility, maupun akses Dashboard yang sudah login pada sesi ini.
 - Tidak ada skenario E2E yang diberi label PASS. P1 tetap **BLOCKED / NOT ACCEPTED** sampai secrets staging dikonfigurasi langsung oleh pemilik project dan seluruh skenario dijalankan dengan identitas sintetis terpisah.
 - Tidak ada operasi production, tidak ada perubahan kontrak backend, dan PR #8 tetap DRAFT/OPEN/NOT MERGED.
+
+
+## 11. Tahap 2 — production privilege remediation candidate (5 Desember 2026)
+
+### Scope dan provenance
+
+Audit read-only dilakukan pada production `xrkrzzfcyobrcauxtzaj` dan staging `dnlrktjcgkpowzbmntss`. Tidak ada SQL/migration/secret/config yang diterapkan ke production.
+
+Riwayat migration production menunjukkan:
+- `20261117163339 platform_core` secara eksplisit memberi `SELECT` pada seluruh `payment_orders` kepada `authenticated`. Karena `payment_url` dan `provider_payload` merupakan kolom tabel tersebut, keduanya ikut mendapat akses SELECT.
+- Migration awal `platform_core` memberi grant terbatas untuk `profiles`, `exam_attempts`, dan `payment_orders`; grant ekstra pada objek yang dibuat role postgres juga berasal dari default privileges schema `public`.
+- Katalog `pg_default_acl` production menunjukkan default ACL tabel di schema `public` untuk role pembuat `postgres` memberikan `arwdDxtm` kepada `anon` dan `authenticated` (seluruh privilege tabel). Ini menjelaskan grant tambahan seperti anon SELECT attempts, authenticated DELETE profiles, dan authenticated TRUNCATE questions. Default ACL sistemik ini belum diubah oleh kandidat migration ini dan perlu keputusan terpisah karena berdampak pada semua tabel public baru.
+- ACL tabel production juga menunjukkan grant luas pada `learning_materials` dan `user_subscriptions`. Keduanya di luar lima target tahap ini dan perlu audit/approval scope lanjutan; tidak ada policy yang dihapus massal.
+
+### Temuan tambahan yang terdeteksi
+
+Selain lima privilege yang diminta, production saat ini juga memberi `anon` table-level SELECT pada `payment_orders`. Kandidat migration menutup akses anon tersebut sekaligus seluruh SELECT column-level anon pada tabel pembayaran.
+
+### Dampak aplikasi dan kontrak yang dipertahankan
+
+- Website User dan APK User: authenticated SELECT atas attempt sendiri tetap tersedia di bawah RLS; penulisan attempt tetap melalui RPC `submit_exam_attempt()`. Tidak ada perubahan RPC, signature, atau payload.
+- Website Admin dan APK Admin: authenticated SELECT attempt tetap tersedia; grant INSERT/UPDATE/DELETE pada questions tetap ada untuk jalur CRUD admin yang dibatasi RLS. Profile self-service SELECT/INSERT/UPDATE tetap tersedia; client DELETE profile tidak didukung.
+- Website Admin transaction view: source `app/admin/data-view.tsx` mengambil tepat delapan kolom `id,user_id,order_id,package_id,amount,status,created_at,paid_at`. Tidak memakai `SELECT *`. Payment write tetap server-side.
+- Payment column allowlist tidak memberi akses ke `payment_url` atau `provider_payload` untuk anon/authenticated.
+- Migration tidak mengubah RLS, policy, RPC, function, Auth, atau API contract.
+
+**OTP dependency:** policy admin production yang diperiksa masih role-only dan belum memanggil `private.is_admin_email_otp_verified()`. OTP migration dan policy OTP-gated tersedia di staging, tetapi belum tercatat di production. Karena itu, migration privilege ini tidak boleh dianggap sebagai pemenuhan OTP production. Deployment OTP production adalah workstream/dependency terpisah yang perlu disetujui dan diuji; tidak disisipkan diam-diam ke migration grant ini.
+
+### Candidate migration dan regression script
+
+- Migration: `supabase/migrations/20261205162420_candidate_production_privilege_remediation.sql`
+- Regression script: `supabase/sql/production_privilege_remediation_regression.sql`
+- Migration DB version applied on staging: `20261205162420`, name `candidate_production_privilege_remediation`.
+- Migration is forward-only and contains effective-privilege assertions. It revokes anon table/column SELECT on attempts, client DELETE on profiles, client TRUNCATE on questions, and table/column SELECT on payment_orders before regranting exactly eight payment columns to authenticated.
+
+### Staging validation — 5 December 2026
+
+Candidate migration applied successfully to staging only. Post-migration read-only query returned:
+
+| Assertion | Actual | Expected | Result |
+|---|---:|---:|---|
+| anon SELECT exam_attempts | false | false | PASS |
+| authenticated DELETE profiles | false | false | PASS |
+| authenticated TRUNCATE questions | false | false | PASS |
+| anon/authenticated table SELECT payment_orders | false / false | false / false | PASS |
+| authenticated SELECT payment_orders.provider_payload | false | false | PASS |
+| authenticated SELECT payment_orders.payment_url | false | false | PASS |
+| authenticated SELECT each of eight allowlisted payment columns | true | true | PASS |
+| anon SELECT every payment_orders column | false | false | PASS |
+| authenticated profiles SELECT/INSERT/UPDATE | true | true | PASS |
+| authenticated exam_attempts SELECT | true | true | PASS |
+| authenticated questions INSERT/UPDATE/DELETE | true | true | PASS |
+
+The SQL migration's internal assertions completed without exception. The separately queried effective privileges matched all 16 regression assertions. The corresponding production query still showed the five original privileges as true; production was read-only and unchanged.
+
+Staging policy inventory also confirms the relevant admin policies for questions, profiles, exam_attempts, and payment_orders require both trusted `app_metadata.role=admin` and `private.is_admin_email_otp_verified()`. This is policy-definition evidence only, not live admin OTP E2E.
+
+### Rollback / recovery plan
+
+This is a security-tightening forward-only migration. Do not reverse it by restoring broad grants. If an application regression occurs:
+1. pause the affected release/client rollout and retain the migration and SQL assertion output;
+2. diagnose the exact failing query/column and verify whether it is an approved contract dependency;
+3. if a new read is legitimately required, propose a narrowly scoped column grant plus matching RLS review and regression tests; do not restore table-level SELECT;
+4. if a migration defect is confirmed, prepare a separately reviewed corrective forward migration. Do not run ad-hoc GRANTs in production;
+5. production deployment remains blocked until Master Chat gives explicit approval and the OTP production dependency is resolved.
+
+Data backup/restore is not needed for these GRANT/REVOKE-only statements because they do not modify rows. Recovery is privilege reapplication through a separately approved corrective migration, not database restore.
+
+### Remaining risks and gate
+
+- P1 remains BLOCKED overall because Stage 1 OTP, identity-isolation, CAT, logout/revocation, and admin CRUD E2E have not passed.
+- Production admin RLS is currently role-only; OTP enforcement must be planned and accepted separately before production admin workflows can be represented as OTP-secured.
+- Broad `postgres` default privileges for future `public` tables remain. A separate default-privilege hardening plan must inventory all current public tables and migration grants before changing this global default.
+- Existing broad ACLs on `learning_materials` and `user_subscriptions` need a separately scoped privilege review.
+- No production operation was performed. PR #8 remains draft and unmerged.
