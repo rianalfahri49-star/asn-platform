@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowLeft, CheckCircle2, Clock3, Flag, LoaderCircle, RotateCcw } from "lucide-react";
 import { getExamReviewAction, submitExamAction, type ExamReviewItem, type RawExamAnswer } from "./actions";
-import { durationFromDeadline, remainingSeconds } from "../../lib/exam-timer.mjs";
+import { claimAutoSubmit, durationFromDeadline, remainingSeconds } from "../../lib/exam-timer.mjs";
 
 type Question = {
   id: string;
@@ -159,10 +159,8 @@ export default function SimulasiPage() {
   }, [started, done, submitting]);
 
   useEffect(() => {
-    if (started && !done && !submitting && remaining <= 0 && deadlineRef.current !== null && !autoFinishTriggeredRef.current) {
-      autoFinishTriggeredRef.current = true;
-      void finish();
-    }
+    const eligible = started && !done && !submitting && remaining <= 0 && deadlineRef.current !== null;
+    if (claimAutoSubmit(autoFinishTriggeredRef, eligible)) void finish();
   }, [started, done, submitting, remaining, finish]);
 
   function reset() {
