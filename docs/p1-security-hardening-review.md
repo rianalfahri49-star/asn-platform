@@ -278,3 +278,31 @@ Fresh Health Advisor check completed on 5 Dec: no findings; check status complet
 - No OTP email, valid/wrong/expired/replay, cooldown/rate-limit, verified-session expiry, logout/revocation, old-token, admin-without/with-OTP, candidate isolation, CAT submit/review, admin CRUD, or payment row-isolation E2E is claimed as passed.
 - Payment-order column allowlist SQL assertions passed as shown above.
 - No production operation was performed. PR #8 remains OPEN, DRAFT, NOT MERGED.
+
+
+## 9. Snapshot RLS staging + static review PR #4 — 5 Desember 2026
+
+### RLS policy inventory (read-only)
+
+Read-only query terhadap pg_policies pada staging menunjukkan:
+- profiles: peserta hanya dapat SELECT/UPDATE profil sendiri dan INSERT dengan id=auth.uid(); admin SELECT semua profil mensyaratkan app_metadata.role=admin dan private.is_admin_email_otp_verified().
+- exam_attempts: peserta INSERT attempt sendiri dan SELECT attempt sendiri; admin SELECT semua attempt mensyaratkan role admin dan verified OTP.
+- questions: peserta hanya melihat soal published/free atau premium dengan subscription aktif; admin ALL policy mensyaratkan role admin dan verified OTP.
+- learning_materials: peserta hanya melihat materi published/free atau premium dengan subscription aktif; admin ALL policy mensyaratkan role admin dan verified OTP.
+- payment_orders: peserta SELECT order sendiri; admin SELECT semua order mensyaratkan role admin dan verified OTP.
+- user_subscriptions: peserta SELECT subscription sendiri; admin SELECT semua mensyaratkan role admin dan verified OTP.
+- user_study_activity: hanya SELECT aktivitas sendiri untuk authenticated; tidak ada policy admin lintas-peserta.
+- OTP tables tidak memiliki client policies, konsisten dengan model service-role-only.
+
+Interpretation: policy definitions terlihat konsisten dengan pemisahan owner/admin pada staging. Ini adalah inspeksi definisi RLS, bukan uji identitas sintetis; jangan menandai row isolation atau admin CRUD E2E sebagai PASS tanpa request memakai akun terpisah.
+
+### Static review PR #4 head 78b22442ef54aabab3e5e4fd5e6036ed437246d8
+
+Findings from current PR #4 source:
+1. app/admin/soal/page.tsx loads questions using get_admin_questions RPC, but CRUD insert/update/delete are direct table operations. They rely on questions RLS admin ALL policy and must be verified with admin OTP and negative non-admin requests.
+2. app/admin/admin-auth-gate.tsx signs out directly when a non-admin logs in, and its "use another account" path also calls Supabase Auth signOut directly. The current PR #4 source does not use the shared server-side revocation helper.
+3. apps/admin_mobile/lib/features/auth/admin_auth_service.dart signOut() calls only Supabase Auth signOut. It does not invoke admin-email-otp action logout in this PR #4 head.
+4. apps/admin_mobile/lib/features/content/content_screen.dart directly SELECTs correct_answer and explanation from questions and directly writes questions/materials. Those operations depend on server RLS/column privileges. Admin OTP E2E is required before acceptance.
+5. PR #4 branch metadata at the time of review: OPEN, DRAFT, NOT MERGED, mergeable=true. PR #4 head remains 78b22442ef54aabab3e5e4fd5e6036ed437246d8. PR #8 remains separate and draft.
+
+Required next action after Stage A passes: consolidate the server-side logout/revocation helper and all route/mobile callers from PR #8 into PR #4, then re-run CI and web/mobile negative access tests. Do not merge PR #8, and do not change schema/auth/OTP contracts without Master Chat approval.
