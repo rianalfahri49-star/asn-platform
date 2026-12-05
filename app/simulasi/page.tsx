@@ -66,6 +66,7 @@ export default function SimulasiPage() {
   const load = useCallback(async () => {
     if (!db) {
       setError("Simulasi memerlukan koneksi Supabase. Silakan hubungi admin.");
+      setLoading(false);
       return;
     }
     setLoading(true);
