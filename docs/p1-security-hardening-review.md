@@ -430,3 +430,56 @@ Data backup/restore is not needed for these GRANT/REVOKE-only statements because
 - Broad `postgres` default privileges for future `public` tables remain. A separate default-privilege hardening plan must inventory all current public tables and migration grants before changing this global default.
 - Existing broad ACLs on `learning_materials` and `user_subscriptions` need a separately scoped privilege review.
 - No production operation was performed. PR #8 remains draft and unmerged.
+
+
+## 11. Tahap 1A — audit dependency secrets OTP staging (5 Desember 2026)
+
+### Identitas target
+- Project: `suksescpns-staging`
+- Ref: `dnlrktjcgkpowzbmntss`
+- Region: `ap-southeast-1`
+- Project status: `ACTIVE_HEALTHY`
+- Edge Function: `admin-email-otp`
+- Function ID: `ac1c4f24-8d8f-4ecf-8149-f17a3410fd4d`
+- Function status/version: `ACTIVE` / v1
+- `verify_jwt=true`
+- Deployed source checksum: `34bbe4f2ac336b83370204d71f578335a3757f1a346a54460141a17b42d589e0`
+
+### Source-level environment dependency
+Audit langsung terhadap source deployment staging `index.ts`:
+- `RESEND_API_KEY`: dibaca di `sendEmail()`, dipakai sebagai Bearer credential ke Resend API.
+- `OTP_FROM_EMAIL`: dibaca di `sendEmail()`, dipakai sebagai field `from` pada payload email.
+- `OTP_PEPPER`: dibaca pada awal request dan wajib tersedia; digunakan sebagai input hash SHA-256 bersama user ID, session ID, dan OTP.
+- Platform-provided dependencies yang juga wajib: `SUPABASE_URL`, `SUPABASE_ANON_KEY` (fallback `SUPABASE_PUBLISHABLE_KEY`), dan `SUPABASE_SERVICE_ROLE_KEY`. Ini dikelola platform, bukan tiga secret manual.
+- Missing SUPABASE vars atau `OTP_PEPPER` menghasilkan HTTP 503 "Server authentication is not configured".
+- Missing `RESEND_API_KEY` atau `OTP_FROM_EMAIL` menghasilkan HTTP 503 "Email sender is not configured" pada aksi send.
+
+### Checklist manual secrets
+| Secret name | Source requirement | Status audit |
+|---|---|---|
+| `RESEND_API_KEY` | API key dedicated STAGING dari Resend, akses pada sender/domain staging terverifikasi | NOT VERIFIED |
+| `OTP_FROM_EMAIL` | Sender address pada domain terverifikasi di Resend; khusus STAGING | NOT VERIFIED |
+| `OTP_PEPPER` | Random secret baru khusus STAGING, minimal 32 random bytes; jangan reuse antar environment | NOT VERIFIED |
+
+No secret value was requested, displayed, logged, stored in GitHub, or changed by this audit. Toolset saat ini tidak menyediakan operasi Supabase Edge Function secret-management/list, dan tidak ada browser session Dashboard Supabase yang sudah terautentikasi. Keberadaan secret berstatus **UNKNOWN / NOT VERIFIED**, bukan dinyatakan ada atau tidak ada.
+
+### Panduan konfigurasi oleh pemilik project
+1. Login ke Supabase Dashboard dan pilih project `suksescpns-staging`; pastikan ref `dnlrktjcgkpowzbmntss` pada URL project.
+2. Buka Edge Functions → Secrets.
+3. Tambahkan tiga nama secret di atas dengan nilai STAGING-only, lalu Save.
+4. Generate `OTP_PEPPER` secara lokal dengan cryptographic random generator, misalnya `openssl rand -hex 32`. Jangan kirim output ke chat, issue, log, atau repository. Simpan pada secret manager yang disetujui.
+5. Gunakan Resend API key khusus staging dan sender identity staging yang sudah diverifikasi. Jangan salin key atau sender production.
+6. Periksa daftar secret berdasarkan nama saja; jangan reveal/copy nilai.
+
+### Redeploy/restart
+Dokumentasi resmi Supabase menyatakan secret yang baru disimpan langsung tersedia untuk Edge Functions yang sudah deploy; redeploy tidak diperlukan. Source/version fungsi tidak perlu berubah hanya untuk menambahkan environment values. Jangan redeploy hanya untuk memuat secrets. Jika runtime tetap melaporkan konfigurasi hilang, periksa project yang dipilih, nama secret, dan log fungsi sebelum mempertimbangkan deployment kode.
+
+### Bukti runtime yang diperlukan untuk menutup Tahap 1A
+- Daftar Dashboard menampilkan ketiga nama secret pada project staging (bukti nama saja).
+- Jalankan alur OTP send menggunakan identitas admin staging. HTTP success dan email diterima dari sender staging membuktikan konfigurasi Resend diterima dan handler melewati pemeriksaan environment, termasuk `OTP_PEPPER`.
+- Verifikasi OTP yang diterima satu kali pada session staging yang sama. Keberhasilan ini membuktikan pepper yang sama dibaca konsisten untuk hash dan verifikasi.
+- Jangan gunakan action `status` saja sebagai bukti: source menunjukkan `status` tidak membaca variabel sender Resend.
+- Catat timestamp, project ref, function version, HTTP status/result yang sudah disensor, dan observasi email saja. Jangan catat OTP atau nilai secret.
+
+### Status Tahap 1A
+**BLOCKED / NOT COMPLETE.** Source deployment dan nama environment variable telah diverifikasi, tetapi keberadaan secret tidak dapat dibaca melalui tool yang tersedia dan tidak ada Dashboard terautentikasi atau pemanggilan OTP runtime yang dilakukan. Belum ada bukti runtime secret-read. Tidak ada redeploy. Tidak ada resource production, schema, kontrak API, atau deployed function yang diubah.
