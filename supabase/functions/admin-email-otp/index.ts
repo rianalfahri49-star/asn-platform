@@ -116,6 +116,34 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  if (body.action === "logout") {
+    const revokedAt = new Date().toISOString();
+    const { error: challengeError } = await admin
+      .from("admin_email_otp_challenges")
+      .update({ consumed_at: revokedAt })
+      .eq("user_id", user.id)
+      .eq("session_id", sessionId)
+      .is("consumed_at", null);
+
+    if (challengeError) {
+      console.error("OTP challenge revocation failed", challengeError);
+      return json({ error: "Tidak dapat mencabut verifikasi admin. Coba lagi." }, 503);
+    }
+
+    const { error: sessionError } = await admin
+      .from("admin_verified_sessions")
+      .delete()
+      .eq("user_id", user.id)
+      .eq("session_id", sessionId);
+
+    if (sessionError) {
+      console.error("Verified admin session revocation failed", sessionError);
+      return json({ error: "Tidak dapat mencabut sesi admin. Coba lagi." }, 503);
+    }
+
+    return json({ success: true, revoked: true });
+  }
+
   if (body.action === "status") {
     const { data: verified, error: statusError } = await admin
       .from("admin_verified_sessions")

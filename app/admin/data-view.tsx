@@ -5,6 +5,7 @@ import Link from "next/link";
 import {createBrowserClient} from "@supabase/ssr";
 import type {User} from "@supabase/supabase-js";
 import AdminAuthGate from "./admin-auth-gate";
+import { signOutAdmin } from "./admin-session";
 import {Activity,BookOpen,CreditCard,FileQuestion,GraduationCap,LayoutDashboard,LogOut,Users} from "lucide-react";
 type Mode="pengguna"|"analitik"|"transaksi";
 const menus=[["Ringkasan","/admin/dashboard",LayoutDashboard],["Pengguna","/admin/pengguna",Users],["Bank Soal","/admin/soal",FileQuestion],["Materi Belajar","/admin/materi",BookOpen],["Analitik Ujian","/admin/analitik",Activity],["Transaksi","/admin/transaksi",CreditCard]] as const;
@@ -14,7 +15,7 @@ export default function AdminDataView({mode}:{mode:Mode}){
  const [search,setSearch]=useState(""),[page,setPage]=useState(0),[hasMore,setHasMore]=useState(false);
  useEffect(()=>{if(!db)return;void db.auth.getUser().then(({data})=>{setUser(data.user);setAdmin(false);});const {data:s}=db.auth.onAuthStateChange((event,session)=>{setUser(session?.user??null);if(event!=="TOKEN_REFRESHED")setAdmin(false);});return()=>s.subscription.unsubscribe();},[db]);
  useEffect(()=>{if(!db||!admin)return;let cancelled=false;void(async()=>{setError("");if(mode==="pengguna"){const {data,error}=await db.rpc("admin_list_students",{p_search:search.trim(),p_limit:30,p_offset:page*30});if(cancelled)return;if(error){setError(error.message);setRows([]);setHasMore(false);}else{const next=data??[];setRows(next);setHasMore(next.length===30);}return;}const result=mode==="analitik"?await db.from("exam_attempts").select("id,user_id,title,category,total_questions,correct_answers,score,duration_seconds,completed_at").order("completed_at",{ascending:false}).limit(500):await db.from("payment_orders").select("id,user_id,order_id,package_id,amount,status,created_at,paid_at").order("created_at",{ascending:false}).limit(500);if(cancelled)return;if(result.error)setError(result.error.message);else setRows(result.data??[]);})();return()=>{cancelled=true;};},[db,admin,mode,search,page]);
- async function logout(){await db?.auth.signOut();setUser(null);setAdmin(false);}
+ async function logout(){try{if(db)await signOutAdmin(db);setUser(null);setAdmin(false);}catch(error){setError(error instanceof Error?error.message:"Gagal mencabut sesi admin.");}}
  const title=mode==="pengguna"?"Manajemen Pengguna":mode==="analitik"?"Analitik Ujian":"Transaksi";
  if(!db)return <main className="p-8">Konfigurasi Supabase belum tersedia.</main>;
  if(!user||!admin)return <AdminAuthGate client={db} user={user} onUserChange={setUser} onVerified={(verifiedUser)=>{setUser(verifiedUser);setAdmin(true);}}/>;

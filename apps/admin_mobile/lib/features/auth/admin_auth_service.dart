@@ -49,7 +49,17 @@ class AdminAuthService {
     _throwIfFunctionFailed(response);
   }
 
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() async {
+    final user = _client.auth.currentUser;
+    if (user != null && user.appMetadata['role'] == 'admin') {
+      final response = await _client.functions.invoke(
+        'admin-email-otp',
+        body: {'action': 'logout'},
+      );
+      _throwIfFunctionFailed(response);
+    }
+    await _client.auth.signOut();
+  }
 
   void _throwIfFunctionFailed(FunctionResponse response) {
     if (response.status < 200 || response.status >= 300) {
