@@ -35,3 +35,24 @@ test("login form exposes accessible labels and password recovery navigation", as
   await expect(page.getByLabel("Password")).toBeVisible();
   await expect(page.getByRole("link", { name: /lupa password/i })).toBeVisible();
 });
+
+
+test("free sample question flow reveals explanation and advances category", async ({ page }) => {
+  await page.goto("/contoh-soal");
+  await page.getByRole("tab", { name: "TIU" }).click();
+  await expect(page.getByRole("heading", { name: /Kompas : arah = termometer/i })).toBeVisible();
+  await page.getByRole("button", { name: /Suhu/ }).click();
+  await page.getByRole("button", { name: "Periksa jawaban" }).click();
+  await expect(page.getByText("Pembahasan", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Tepat! Jawabanmu benar/)).toBeVisible();
+  await page.getByRole("button", { name: /Contoh berikutnya/ }).click();
+  await expect(page.getByRole("heading", { name: /Anda menerima tugas mendadak/i })).toBeVisible();
+});
+
+test("website package remains Paket Reguler free with no checkout flow", async ({ page }) => {
+  await page.goto("/paket");
+  await expect(page.getByRole("heading", { name: "Paket Reguler" })).toBeVisible();
+  await expect(page.getByText("Gratis", { exact: true })).toBeVisible();
+  await expect(page.getByText("Rp0", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Mulai belajar gratis" })).toHaveAttribute("href", "/masuk");
+});
