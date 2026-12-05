@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, LoaderCircle, RotateCcw } from "lucide-react";
 import { getExamReviewAction, submitExamAction, type ExamReviewItem, type RawExamAnswer } from "../simulasi/actions";
+import { elapsedSeconds } from "../../lib/exam-timer.mjs";
 
 type Question = { id: string; category: "TWK" | "TIU" | "TKP"; topic: string; question: string; options: string[] };
 type Result = { attempt_id: string; total_questions: number; correct_answers: number; score: number };
@@ -89,7 +90,7 @@ export default function LatihanPage() {
     if (!started || finished) return;
     if (startedAtRef.current === null) return;
     const timer = window.setInterval(() => {
-      setSeconds(Math.floor((Date.now() - (startedAtRef.current as number)) / 1000));
+      setSeconds(elapsedSeconds(startedAtRef.current as number));
     }, 1000);
     return () => window.clearInterval(timer);
   }, [started, finished]);
@@ -109,7 +110,7 @@ export default function LatihanPage() {
     const title = "Latihan " + (category === "SEMUA" ? "SKD" : category);
     const elapsedSeconds = startedAtRef.current === null
       ? seconds
-      : Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+      : elapsedSeconds(startedAtRef.current);
     const response = await submitExamAction(rawAnswers, elapsedSeconds, title, category === "SEMUA" ? "SKD" : category);
     if (!response.success) {
       setError(response.error);
@@ -144,7 +145,7 @@ export default function LatihanPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 pb-16">
+    <main className="celadon-app min-h-screen bg-slate-50 pb-16">
       <header className="border-b bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600"><ArrowLeft size={17} /> Beranda</Link>
