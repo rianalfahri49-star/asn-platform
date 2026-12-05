@@ -50,6 +50,7 @@ export default function LatihanPage() {
   const load = useCallback(async () => {
     if (!supabase) {
       setError("Bank soal belum aktif. Supabase perlu dikonfigurasi oleh admin.");
+      setLoading(false);
       return;
     }
     setLoading(true);
