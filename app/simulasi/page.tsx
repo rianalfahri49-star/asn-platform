@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowLeft, CheckCircle2, Clock3, Flag, LoaderCircle, RotateCcw } from "lucide-react";
 import { getExamReviewAction, submitExamAction, type ExamReviewItem, type RawExamAnswer } from "./actions";
+import { durationFromDeadline, remainingSeconds } from "../../lib/exam-timer.mjs";
 
 type Question = {
   id: string;
@@ -60,6 +61,7 @@ export default function SimulasiPage() {
   const [result, setResult] = useState<Result | null>(null);
   const [review, setReview] = useState<ExamReviewItem[]>([]);
   const deadlineRef = useRef<number | null>(null);
+  const autoFinishTriggeredRef = useRef(false);
 
   const load = useCallback(async () => {
     if (!db) {
@@ -121,8 +123,10 @@ export default function SimulasiPage() {
     const sessionLimit = Math.min(MAX_LIMIT, questions.length * SECONDS_PER_QUESTION);
     const remainingAtSubmit = deadlineRef.current === null
       ? remaining
-      : Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000));
-    const elapsedSeconds = Math.min(sessionLimit, Math.max(0, sessionLimit - remainingAtSubmit));
+      : remainingSeconds(deadlineRef.current);
+    const elapsedSeconds = deadlineRef.current === null
+      ? Math.min(sessionLimit, Math.max(0, sessionLimit - remainingAtSubmit))
+      : durationFromDeadline(sessionLimit, deadlineRef.current);
     const response = await submitExamAction(rawAnswers, elapsedSeconds);
     if (!response.success) {
       setError(response.error);
@@ -146,7 +150,7 @@ export default function SimulasiPage() {
     const updateRemaining = () => {
       const deadline = deadlineRef.current;
       if (deadline === null) return;
-      setRemaining(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+      setRemaining(remainingSeconds(deadline));
     };
     updateRemaining();
     const timer = window.setInterval(updateRemaining, 1000);
@@ -154,13 +158,15 @@ export default function SimulasiPage() {
   }, [started, done, submitting]);
 
   useEffect(() => {
-    if (started && !done && !submitting && remaining <= 0 && deadlineRef.current !== null) {
+    if (started && !done && !submitting && remaining <= 0 && deadlineRef.current !== null && !autoFinishTriggeredRef.current) {
+      autoFinishTriggeredRef.current = true;
       void finish();
     }
   }, [started, done, submitting, remaining, finish]);
 
   function reset() {
     deadlineRef.current = null;
+    autoFinishTriggeredRef.current = false;
     setAnswers({});
     setMarked([]);
     setIdx(0);
@@ -219,7 +225,7 @@ export default function SimulasiPage() {
             {!isAuthenticated && <p className="mt-4 text-sm text-amber-700">Masuk terlebih dahulu untuk memulai dan menyimpan hasil simulasi. <Link href="/masuk?next=/simulasi" className="font-bold underline">Masuk / daftar</Link></p>}
             <button
               disabled={!questions.length || loading || !isAuthenticated}
-              onClick={() => { deadlineRef.current = Date.now() + remaining * 1000; setStarted(true); }}
+              onClick={() => { autoFinishTriggeredRef.current = false; deadlineRef.current = Date.now() + remaining * 1000; setStarted(true); }}
               className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-40"
             >
               {loading && <LoaderCircle className="animate-spin" size={17} />}
@@ -244,11 +250,14 @@ export default function SimulasiPage() {
                 <span className="text-sm font-bold text-slate-500">Soal {idx + 1} dari {questions.length}</span>
                 <button
                   onClick={() => setMarked((items) => items.includes(current.id) ? items.filter((id) => id !== current.id) : [...items, current.id])}
+                  aria-pressed={marked.includes(current.id)}
+                  aria-label={marked.includes(current.id) ? "Hapus tanda ragu-ragu dari soal ini" : "Tandai soal ini sebagai ragu-ragu"}
                   className={"inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold " + (marked.includes(current.id) ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600")}
                 >
                   <Flag size={14} />{marked.includes(current.id) ? "Hapus tanda ragu" : "Tandai ragu-ragu"}
                 </button>
               </div>
+              <p className="mt-2 text-xs text-slate-500">Penanda ragu-ragu hanya berlaku selama sesi ini dan tidak disimpan ke riwayat setelah ujian dikumpulkan.</p>
 
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full rounded-full bg-blue-600" style={{ width: ((idx + 1) / questions.length * 100) + "%" }} />
