@@ -306,3 +306,13 @@ Findings from current PR #4 source:
 5. PR #4 branch metadata at the time of review: OPEN, DRAFT, NOT MERGED, mergeable=true. PR #4 head remains 78b22442ef54aabab3e5e4fd5e6036ed437246d8. PR #8 remains separate and draft.
 
 Required next action after Stage A passes: consolidate the server-side logout/revocation helper and all route/mobile callers from PR #8 into PR #4, then re-run CI and web/mobile negative access tests. Do not merge PR #8, and do not change schema/auth/OTP contracts without Master Chat approval.
+
+
+### PR #4 branch freshness — fresh GitHub compare, 5 Dec 2026
+
+A fresh compare of main...feature/admin-console-integration reports:
+- status: diverged
+- PR #4 branch ahead of main: 21 commits
+- PR #4 branch behind main: 12 commits
+- compare base/main SHA and head branch were resolved by GitHub at query time.
+This supersedes the earlier 2-commit-behind note in the Issue #6 body and the "one commit behind" note in the PR #4 body. Do not rebase, merge main, force-push, or synchronize automatically while Stage A is blocked. Master Chat must approve a conflict-resolution plan; then CI and integration tests must be rerun on the synchronized head.
