@@ -316,3 +316,42 @@ A fresh compare of main...feature/admin-console-integration reports:
 - PR #4 branch behind main: 12 commits
 - compare base/main SHA and head branch were resolved by GitHub at query time.
 This supersedes the earlier 2-commit-behind note in the Issue #6 body and the "one commit behind" note in the PR #4 body. Do not rebase, merge main, force-push, or synchronize automatically while Stage A is blocked. Master Chat must approve a conflict-resolution plan; then CI and integration tests must be rerun on the synchronized head.
+
+
+## 10. Revalidasi tambahan — 5 Desember 2026, 23:16 WIB
+
+### Project dan Edge Function
+- Project staging `dnlrktjcgkpowzbmntss` diperiksa ulang: `ACTIVE_HEALTHY`, PostgreSQL 17.12.
+- `admin-email-otp`: `ACTIVE`, version 1, `verify_jwt=true`; function id `ac1c4f24-8d8f-4ecf-8149-f17a3410fd4d`.
+- Source deployment staging memuat action `send`, `verify`, `status`, dan `logout`. Parameter source: challenge 5 menit, maksimal 5 percobaan, cooldown 60 detik, rate cap 5 permintaan/15 menit, verified session 8 jam.
+- Ini adalah verifikasi konfigurasi dan source; bukan bukti email provider, OTP, expiry, replay, logout, atau session revocation bekerja melalui HTTP E2E.
+- Tidak ada action Supabase yang tersedia pada sesi ini untuk membuat/mengubah Edge Function secrets. Tidak ada browser profile yang tercatat telah login ke Supabase Dashboard. Karena nilai secret harus dibuat/disimpan oleh pemilik akun secara langsung, ketiga secret tidak disentuh oleh sesi ini dan status aktualnya tidak dapat dibaca kembali. Status terakhir yang terdokumentasi tetap belum terkonfirmasi: `RESEND_API_KEY`, `OTP_FROM_EMAIL`, `OTP_PEPPER`.
+
+### SECURITY DEFINER — inspeksi katalog staging terbaru
+Read-only query ke `pg_proc`, ACL efektif, dan `pg_get_functiondef` mengonfirmasi:
+- Semua application-owned SECURITY DEFINER yang diperiksa memiliki `search_path = ''`.
+- `admin_list_students(text,integer,integer)`: EXECUTE untuk authenticated; body mewajibkan `auth.jwt().app_metadata.role = admin` dan `private.is_admin_email_otp_verified()`.
+- `get_admin_questions()`: EXECUTE untuk authenticated; body mewajibkan role admin dan verified OTP sebelum mengembalikan answer key/explanation.
+- `get_exam_review(uuid)`: EXECUTE untuk authenticated; mewajibkan `auth.uid()` dan hanya mengambil attempt dengan `user_id = auth.uid()`; attempt lain menghasilkan not-found.
+- `submit_exam_attempt(text,text,jsonb,integer)`: EXECUTE untuk authenticated; mewajibkan `auth.uid()`, memvalidasi payload, ID unik, durasi, dan soal published/free; attempt dibuat atas identitas `auth.uid()`. Ini RPC peserta, bukan operasi admin, sehingga tidak mensyaratkan admin OTP.
+- `get_leaderboard()`: EXECUTE untuk anon dan authenticated; hanya mengagregasi profil yang memilih `show_on_leaderboard=true`. Tetap menjadi warning publik yang disengaja dan harus diterima secara eksplisit oleh auditor.
+- `apply_payment_notification(text,text,jsonb)`: tidak dapat dieksekusi anon/authenticated; hanya service_role. Webhook pemanggil tetap harus memverifikasi signature provider.
+- `handle_new_user()` dan `record_exam_daily_activity()`: trigger functions; tidak memiliki EXECUTE client.
+- Tidak ada grant atau perubahan function dilakukan dalam pemeriksaan ini.
+
+### RLS staging — inspeksi katalog terbaru
+- RLS aktif pada delapan tabel public yang diperiksa, termasuk dua tabel OTP.
+- `profiles`: own-row SELECT/INSERT/UPDATE; admin cross-row SELECT mensyaratkan role admin dan verified OTP.
+- `exam_attempts`: own-row SELECT/INSERT; admin cross-row SELECT mensyaratkan role admin dan verified OTP.
+- `questions` dan `learning_materials`: peserta hanya dapat membaca konten published/free atau premium dengan subscription aktif; admin ALL mensyaratkan role admin dan verified OTP.
+- `payment_orders` dan `user_subscriptions`: peserta hanya dapat membaca row sendiri; admin SELECT mensyaratkan role admin dan verified OTP.
+- `user_study_activity`: peserta hanya dapat membaca aktivitas sendiri; tidak ada akses lintas-peserta untuk admin.
+- `admin_email_otp_challenges` dan `admin_verified_sessions`: RLS aktif tanpa policy client.
+- Definisi policy konsisten dengan ownership/admin boundary yang dimaksud. Ini inspeksi policy, bukan bukti runtime dengan JWT dua peserta/admin.
+
+### Status eksekusi dan acceptance
+- SQL katalog/ACL/RLS adalah pemeriksaan read-only; tidak mengubah schema, grants, policy, secrets, atau Edge Function.
+- Payment column allowlist 10/10 assertion tetap PASS sesuai section 8. `payment_url` dan `provider_payload` tidak dapat dibaca anon/authenticated menurut column privilege.
+- OTP valid/salah/kedaluwarsa/replay, cooldown/rate limit, session expiry, logout/revocation, old token, admin tanpa/dengan OTP, candidate isolation, CAT lifecycle, admin CRUD, dan payment row-isolation tetap **NOT RUN** karena tidak tersedia synthetic Auth identities, HTTP invoke facility, maupun akses Dashboard yang sudah login pada sesi ini.
+- Tidak ada skenario E2E yang diberi label PASS. P1 tetap **BLOCKED / NOT ACCEPTED** sampai secrets staging dikonfigurasi langsung oleh pemilik project dan seluruh skenario dijalankan dengan identitas sintetis terpisah.
+- Tidak ada operasi production, tidak ada perubahan kontrak backend, dan PR #8 tetap DRAFT/OPEN/NOT MERGED.
