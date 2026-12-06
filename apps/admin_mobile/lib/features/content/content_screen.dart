@@ -37,9 +37,7 @@ class _ContentScreenState extends State<ContentScreen> with SingleTickerProvider
   Future<void> _loadQuestions() async {
     setState(() => _loadingQuestions = true);
     try {
-      final data = await _db.from('questions').select(
-        'id,category,topic,question,options,correct_answer,explanation,is_published,is_premium,created_at',
-      ).order('created_at', ascending: false).limit(150);
+      final data = await _db.rpc('get_admin_questions');
       if (!mounted) return;
       setState(() {
         _questions = List<Map<String, dynamic>>.from(data);

@@ -26,7 +26,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final rows = await _db.from('payment_orders').select(
-        'id,user_id,order_id,package_id,amount,status,payment_url,created_at,paid_at',
+        'id,user_id,order_id,package_id,amount,status,created_at,paid_at',
       ).order('created_at', ascending: false).limit(100);
       if (!mounted) return;
       setState(() { _orders = List<Map<String, dynamic>>.from(rows); _loading = false; });
