@@ -648,3 +648,11 @@ A targeted read of `pg_get_functiondef` on both projects confirms:
 - PRODUCTION versions of both functions do not require OTP verification. `admin_list_students()` only checks the OTP session table conditionally if that table exists; the table does not exist in production. `get_admin_questions()` checks admin role only and retains `search_path=public, pg_temp`.
 - STAGING `get_exam_review()` and `submit_exam_attempt()` are candidate-owned student flows with `auth.uid()` checks, not admin OTP endpoints; production equivalents also check user ownership/authentication but retain mutable `search_path=public, pg_temp`.
 This corrects any ambiguity in the preceding paragraph: the STAGING `get_admin_questions()` function body has been verified as OTP-gated; the production function has not.
+
+
+## Regression SQL executed on STAGING — 7 Dec 2026
+Two existing read-only DO-block regression scripts were executed against `dnlrktjcgkpowzbmntss` after verifying the staging migration history:
+- `supabase/sql/public_default_privilege_hardening_regression.sql`: PASS (no exception; empty result set). Confirms postgres/public future table grants and function EXECUTE defaults are closed, while existing profile self-service and admin question CRUD grants remain, and sensitive question columns stay unreadable.
+- `supabase/sql/production_privilege_remediation_regression.sql`: PASS (no exception; empty result set). Confirms anon cannot SELECT `exam_attempts`, client profiles DELETE is denied, client questions TRUNCATE is denied, payment table-level SELECT is denied, the eight authenticated payment columns remain allowlisted, and sensitive payment columns remain denied.
+Both scripts are read-only assertions; they do not alter schema or ACLs. The first script's header still names candidate version `20261207061500`, while the applied staging migration history/source is `20261206231811`; this documentation/header mismatch does not change the assertions but should be normalized in a future docs-only edit.
+These SQL assertions do not substitute for synthetic-user row isolation, CAT, OTP, or HTTP/CRUD E2E.
