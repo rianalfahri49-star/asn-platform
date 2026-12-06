@@ -561,3 +561,81 @@ Read-only catalog audit dilakukan pada `learning_materials`, `questions`, `profi
 - Migration `20261206231811` bersifat forward-only. Jika aplikasi mendatang mengalami kegagalan karena default ACL tertutup, recovery harus berupa migration baru yang memberikan GRANT eksplisit hanya kepada role/objek yang dibutuhkan setelah identifikasi; jangan mengembalikan blanket default grants. Existing ACL tidak perlu rollback karena tidak diubah.
 - Risiko tersisa: production table ACL dan SECURITY DEFINER search_path/OTP gating; production migration source unreconciled; supabase_admin default ACL broad; staging custom secrets/runtime E2E; RLS performance findings; PR #4 divergence dan missing role/status CRUD.
 - **P1 tetap BLOCKED / NOT COMPLETE. PR #8 tetap DRAFT / OPEN / NOT MERGED. PR #4 tetap DRAFT / OPEN / NOT MERGED. No production changes, no merge, no deploy.**
+
+
+---
+
+# Addendum Master re-audit — cross-environment snapshot 7 December 2026
+
+## Scope and guardrails
+Read-only verification against Supabase staging `dnlrktjcgkpowzbmntss` and production `xrkrzzfcyobrcauxtzaj`, GitHub `main` at `75244020ddb50ad453dc255b5fecea32e20ba739`, PR #4, PR #8, and Issue #6. No DDL, grant, policy, secret, function deployment, merge, branch retarget, or production write was performed. MASTER-SKILL-SUKSES-CPNS was not available in indexed Project/Library files or repository tree; MASTER-COORDINATION-PLAN.md was reviewed and remains the coordination baseline.
+
+## Migration provenance
+- Production remote history records version `20261205181758`, name `production_privilege_remediation_20261206`.
+- That exact source SQL file was not found on `main`, PR #8 branch, or in the PR #8 changed-file inventory. GitHub code search also returned no result. Its checksum and original author/commit therefore remain unknown.
+- Staging history does not contain version `20261205181758`; it contains `20261206231811 candidate_public_default_privilege_hardening`.
+- **Do not replay, reconstruct, rename, or amend the production migration.** Preserve the remote history as-is until the original SQL is recovered from an authoritative backup/branch/commit or Supabase migration archive. A migration-history row alone does not prove source equivalence.
+
+## Effective table privileges and RLS
+All six target tables have RLS enabled in both environments; FORCE RLS is false.
+
+### Production
+- `exam_attempts`: anon and authenticated have broad table privileges including SELECT/INSERT/UPDATE/DELETE (RLS currently constrains rows). This is a critical least-privilege gap.
+- `learning_materials` and `user_subscriptions`: anon and authenticated have broad table privileges, including writes; row policies currently constrain effective rows.
+- `profiles`: anon and authenticated have broad table privileges except DELETE; self-service and admin RLS policies remain in place.
+- `questions`: no table-level SELECT, but broad write grants remain; column-level SELECT grants expose only non-answer columns to anon/authenticated. Answer/explanation columns remain restricted by the column ACLs checked.
+- `payment_orders`: no table-level SELECT for anon/authenticated; authenticated has SELECT on the eight-column allowlist `id,user_id,order_id,package_id,amount,status,created_at,paid_at`; `payment_url` and `provider_payload` are not included. However, anon/authenticated still have broad non-SELECT table privileges in the current ACL.
+- RLS is enabled but not forced; owner/service-role paths remain privileged by design.
+
+### Staging
+- `exam_attempts`: anon SELECT denied; authenticated SELECT retained for own/admin policy paths.
+- `learning_materials`: anon/authenticated SELECT exists at grant level; authenticated write grants exist. RLS includes published-free/premium subscription policies and admin policy with `private.is_admin_email_otp_verified()`.
+- `questions`: table-level SELECT denied to anon/authenticated; column-level SELECT for non-answer fields exists. `correct_answer`, `explanation`, and `option_scores` are not in the client column grants. Authenticated question write grants are retained for admin CRUD and rely on OTP-gated RLS.
+- `profiles`: anon SELECT denied; authenticated self-service SELECT/INSERT/UPDATE and admin SELECT remain policy-scoped; DELETE denied.
+- `payment_orders`: table-level SELECT denied; eight allowlisted columns are SELECTable by authenticated; `payment_url` and `provider_payload` remain denied to client roles.
+- `user_subscriptions`: authenticated SELECT grant retained and constrained by own/admin policies; anon SELECT denied.
+
+These are effective privilege and policy metadata checks, not row-isolation E2E tests.
+
+## Default privileges
+- Production default ACLs for `postgres` and `supabase_admin` include broad table grants to anon/authenticated and EXECUTE on future functions. Future sequences are also broadly granted.
+- Staging `postgres` default table grants are restricted and future function EXECUTE is limited to owner/service_role, matching candidate migration `20261206231811`; however, sequence defaults remain broad.
+- Staging `supabase_admin` default ACLs remain broad for tables, sequences, and functions. The existing candidate migration intentionally did not alter this owner. Do not change system-managed `supabase_admin` defaults until ownership/provisioning impact is confirmed.
+- Remaining forward-only migration candidates require Master approval because they change shared default privileges, grants, or RPC authorization semantics. Do not mass-revoke privileges or drop policies.
+
+## SECURITY DEFINER / EXECUTE / search_path
+- Both projects expose five authenticated-callable SECURITY DEFINER RPCs flagged by Security Advisor: `admin_list_students`, `get_admin_questions`, `get_exam_review`, `get_leaderboard`, and `submit_exam_attempt`. `get_leaderboard()` is also anon-callable and is currently the public opt-in leaderboard endpoint.
+- Production function owners for the inspected functions are `postgres`. Production `admin_list_students` and `get_admin_questions` are not protected by a verified OTP session; `admin_list_students` conditionally checks the OTP session table only if that table exists, and production has no OTP schema/function deployed. `get_admin_questions` checks admin role only. Production also has SECURITY DEFINER functions with `search_path=public` or `public, pg_temp`, which require hardening review.
+- Staging admin RLS policies for the six target tables include the verified-session predicate. OTP service tables have RLS enabled with no client policies (intentional service-role-only access).
+- A staging source inspection found `get_admin_questions()` must be separately verified for OTP gating; SECURITY DEFINER bypasses table RLS, so an OTP-gated RLS policy alone is not sufficient. Do not treat this RPC as safe until the function body itself checks the verified session or an equivalent approved authorization boundary.
+- SECURITY DEFINER Advisor warnings are not automatically false positives. Keep the public leaderboard only if the opt-in aggregate contract is accepted; require explicit caller/ownership/session checks for every admin-sensitive function.
+
+## Fresh Advisor snapshot
+Observed 6 Dec 2026 23:27 UTC:
+- Staging Security: 1 anon SECURITY DEFINER warning (`get_leaderboard`), 5 authenticated SECURITY DEFINER warnings, 2 INFO service-role-only OTP tables.
+- Production Security: same 1 anon + 5 authenticated SECURITY DEFINER warnings, plus leaked-password protection disabled.
+- Staging Performance: 7 auth/RLS initplan warnings, 6 multiple-permissive-policy warnings, 6 unused-index INFO findings.
+- Production Performance: 6 multiple-permissive-policy warnings, 3 unused-index INFO findings.
+- Health Advisor: no findings in either environment.
+- Do not collapse permissive policies or drop unused indexes without behavior/load evidence; no such changes were made.
+
+## OTP staging state and runtime evidence
+- Staging `admin-email-otp`: ACTIVE version 1, `verify_jwt=true`, checksum `34bbe4f2ac336b83370204d71f578335a3757f1a346a54460141a17b42d589e0`.
+- Production has no Edge Functions registered.
+- Source requires `RESEND_API_KEY`, `OTP_FROM_EMAIL`, and `OTP_PEPPER` in addition to platform Supabase environment variables. Secret-management/listing and authenticated HTTP invoke/inbox tools are not available in this execution context; custom secret presence remains UNKNOWN / NOT VERIFIED.
+- No OTP E2E result is claimed. Send/email receipt, valid/wrong/expired/replay, cooldown, rate limit, status, session expiry, logout/revocation, old token, admin no-OTP/valid-OTP across RPC/CRUD all remain BLOCKED / NOT RUN.
+- Supabase docs state newly saved Edge Function secrets are available to deployed functions immediately; no redeploy is required solely for adding secrets.
+
+## Website Admin review and integration
+- PR #8 changes the admin console modules and calls `get_admin_questions()` RPC for the bank-soal listing; this is preferable to direct candidate-facing SELECT of answer columns, but the RPC's SECURITY DEFINER body must be OTP-gated.
+- PR #8 `data-view.tsx` reads analytics from `exam_attempts` and transactions from the eight-column `payment_orders` allowlist; actual access and CRUD remain unverified without a synthetic admin identity with OTP.
+- Material CRUD uses direct table writes and depends on OTP-gated RLS. Dashboard and analytics use direct aggregate reads subject to the same policies.
+- User management is read/search/paginated via `admin_list_students`; role/status mutation CRUD was not found in the reviewed scope. Analytics and transactions are read-only in the reviewed implementation. No full admin CRUD acceptance claim.
+- PR #8 contains `signOutAdmin` to revoke the OTP session before Auth sign-out. PR #4 still requires consolidation and E2E verification of the same shared logout path.
+- PR #4 and PR #8 remain DRAFT/OPEN/NOT MERGED. PR #8 base remains `feature/admin-console-integration`; no retarget or rebase was attempted. Current main is newer than the baseline previously recorded in PR metadata; branch sync is deferred pending Master approval.
+
+## Test and recovery gate
+- Latest observed GitHub Actions run for PR #8: Admin Flutter APK run `47715552096`, SUCCESS. This is Flutter analyze/test/release build workflow, not Next.js web build, OTP, device installation, or backend E2E.
+- No synthetic identities, browser session, mail inbox, or Edge Function invoke action were available. Full Website Admin route/CRUD, row isolation, CAT, transaction, and OTP E2E are NOT RUN.
+- Existing staging migrations are forward-only. If an approved change causes access regression, recover with a new, narrowly scoped forward migration restoring only required grants/policies after identifying the exact dependency; do not rewrite history or blanket-restore grants. Before any staging DDL, snapshot the relevant ACL/policy/function definitions and migration history. Production recovery is not authorized in this task.
+- Status: **P1 BLOCKED / NOT COMPLETE. Website Admin NOT READY FOR ACCEPTANCE.** No production changes, no migration replay, no API/RPC changes, no branch sync, no merge, and no deployment were performed.
