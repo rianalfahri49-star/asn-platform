@@ -639,3 +639,12 @@ Observed 6 Dec 2026 23:27 UTC:
 - No synthetic identities, browser session, mail inbox, or Edge Function invoke action were available. Full Website Admin route/CRUD, row isolation, CAT, transaction, and OTP E2E are NOT RUN.
 - Existing staging migrations are forward-only. If an approved change causes access regression, recover with a new, narrowly scoped forward migration restoring only required grants/policies after identifying the exact dependency; do not rewrite history or blanket-restore grants. Before any staging DDL, snapshot the relevant ACL/policy/function definitions and migration history. Production recovery is not authorized in this task.
 - Status: **P1 BLOCKED / NOT COMPLETE. Website Admin NOT READY FOR ACCEPTANCE.** No production changes, no migration replay, no API/RPC changes, no branch sync, no merge, and no deployment were performed.
+
+
+## Correction — exact STAGING SECURITY DEFINER body verification (7 Dec 2026)
+A targeted read of `pg_get_functiondef` on both projects confirms:
+- STAGING `public.get_admin_questions()` checks both `app_metadata.role = admin` and `private.is_admin_email_otp_verified()`; it uses an empty search_path and has EXECUTE for authenticated/service_role. This is the intended verified-session gate at source level.
+- STAGING `public.admin_list_students()` likewise checks role and `private.is_admin_email_otp_verified()`, with empty search_path.
+- PRODUCTION versions of both functions do not require OTP verification. `admin_list_students()` only checks the OTP session table conditionally if that table exists; the table does not exist in production. `get_admin_questions()` checks admin role only and retains `search_path=public, pg_temp`.
+- STAGING `get_exam_review()` and `submit_exam_attempt()` are candidate-owned student flows with `auth.uid()` checks, not admin OTP endpoints; production equivalents also check user ownership/authentication but retain mutable `search_path=public, pg_temp`.
+This corrects any ambiguity in the preceding paragraph: the STAGING `get_admin_questions()` function body has been verified as OTP-gated; the production function has not.
