@@ -483,3 +483,81 @@ Dokumentasi resmi Supabase menyatakan secret yang baru disimpan langsung tersedi
 
 ### Status Tahap 1A
 **BLOCKED / NOT COMPLETE.** Source deployment dan nama environment variable telah diverifikasi, tetapi keberadaan secret tidak dapat dibaca melalui tool yang tersedia dan tidak ada Dashboard terautentikasi atau pemanggilan OTP runtime yang dilakukan. Belum ada bukti runtime secret-read. Tidak ada redeploy. Tidak ada resource production, schema, kontrak API, atau deployed function yang diubah.
+
+
+## 12. Re-audit Master Chat — 7 Desember 2026
+
+### Baseline and source governance
+- Master Skill source ditemukan pada branch `docs/master-skill-central-instructions`, file `docs/project-governance/MASTER-SKILL-SUKSES-CPNS.md`; file ini belum ditemukan pada tree `main` yang diperiksa.
+- Coordination Plan berada pada `main`: `docs/project-governance/MASTER-COORDINATION-PLAN.md`.
+- GitHub Issue #6 tetap backlog koordinasi resmi.
+- `main` terbaru saat audit: `75244020ddb50ad453dc255b5fecea32e20ba739`.
+- PR #4: OPEN / DRAFT / NOT MERGED; head `78b22442ef54aabab3e5e4fd5e6036ed437246d8`; 21 ahead / 13 behind main; merge base lama `b58d148a05454a20fc029c256e8694a707001319`.
+- PR #8: OPEN / DRAFT / NOT MERGED; base tetap PR #4; head sebelum addendum ini `10a190cc1026a7631758a75229f5f9ce0404a9bf`; tidak dilakukan retarget/rebase/force-push.
+
+### Migration reconciliation
+- Production Supabase history berisi 19 records, termasuk version `20261205181758`, name `production_privilege_remediation_20261206`.
+- Pencarian file/commit pada `main` dan branch PR #8 tidak menemukan SQL source untuk version tersebut. Tidak ada source SQL yang dapat diverifikasi/checksum untuk rekonsiliasi.
+- **Migration tersebut tidak diulang, tidak diubah, dan tidak dibuat ulang.** Perlakukan sebagai remote-applied / source-unreconciled sampai pemilik menemukan file SQL asli atau artefak eksekusi yang otoritatif.
+- Staging history setelah addendum ini berisi 22 records; versi remote untuk default privilege migration adalah `20261206231811`, name `candidate_public_default_privilege_hardening`. Filename repository diselaraskan ke versi remote tersebut.
+
+### Effective privilege / RLS audit — focused tables
+Read-only catalog audit dilakukan pada `learning_materials`, `questions`, `profiles`, `exam_attempts`, `payment_orders`, dan `user_subscriptions` di STAGING dan PRODUCTION.
+
+**STAGING (ref `dnlrktjcgkpowzbmntss`):**
+- RLS enabled pada keenam tabel; owner `postgres`; FORCE RLS tidak aktif.
+- Tidak ada anon table SELECT pada `exam_attempts`, `profiles`, `questions`, `payment_orders`, atau `user_subscriptions`.
+- `learning_materials`: anon SELECT tetap ada untuk policy materi gratis terbit; authenticated table CRUD tetap ada untuk admin, dibatasi RLS dan OTP.
+- `profiles`: authenticated SELECT/INSERT/UPDATE tetap ada untuk self-service dan admin read; DELETE tidak ada.
+- `questions`: authenticated INSERT/UPDATE/DELETE tetap ada; table-level SELECT tidak ada. Kolom `correct_answer`, `explanation`, dan `option_scores` tidak dapat dibaca anon/authenticated.
+- `exam_attempts`: authenticated SELECT tetap ada dengan RLS owner/admin; anon SELECT dan client write/TRUNCATE/REFERENCES/TRIGGER tidak ada.
+- `payment_orders`: table-level SELECT tidak ada; authenticated SELECT hanya pada delapan kolom allowlist `id,user_id,order_id,package_id,amount,status,created_at,paid_at`; `payment_url` dan `provider_payload` tidak dapat dibaca anon/authenticated.
+- `user_subscriptions`: authenticated SELECT ada, dibatasi policy owner/admin OTP; anon SELECT tidak ada.
+- Admin policies yang diperiksa memeriksa `app_metadata.role=admin` dan `private.is_admin_email_otp_verified()`.
+
+**PRODUCTION (ref `xrkrzzfcyobrcauxtzaj`):**
+- RLS enabled pada keenam tabel; owner `postgres`; FORCE RLS tidak aktif.
+- Lima assertion terdahulu kini terbaca false: anon table SELECT `exam_attempts`; authenticated DELETE `profiles`; authenticated TRUNCATE `questions`; client SELECT `payment_url`; client SELECT `provider_payload`.
+- Payment table-level SELECT tidak ada; authenticated dapat SELECT delapan kolom allowlist yang sama; dua kolom sensitif ditolak.
+- Namun table-level ACL lain masih luas: anon/authenticated masih memiliki sejumlah INSERT/UPDATE/DELETE/TRIGGER/REFERENCES/TRUNCATE pada `exam_attempts`, `learning_materials`, `payment_orders`, `profiles`, `questions`, dan `user_subscriptions` (detail berbeda per tabel). RLS membatasi row access, tetapi least-privilege table ACL production belum lulus.
+- Policy admin production masih hanya memeriksa `app_metadata.role=admin`, tanpa verified OTP predicate. Production belum memiliki Edge Function `admin-email-otp` dan belum memiliki tabel OTP.
+- Tidak ada perubahan production dilakukan.
+
+### Default privileges
+- Sebelum addendum, STAGING dan PRODUCTION memiliki default ACL public untuk owner `postgres` yang memberikan table privileges kepada anon/authenticated dan EXECUTE function defaults kepada public/client roles.
+- Default ACL juga mencatat owner `supabase_admin` untuk objek public; ini diperlakukan sebagai platform-managed dan **tidak diubah**.
+- Pada STAGING saja, migration `20261206231811_candidate_public_default_privilege_hardening` membatasi default privileges untuk objek public yang dibuat role `postgres`: revoke table defaults untuk anon/authenticated dan revoke function EXECUTE defaults untuk PUBLIC/anon/authenticated. Existing object grants, RLS, function bodies, sequences, dan default ACL owner `supabase_admin` tidak disentuh.
+- Staging regression assertions PASS: tidak ada client table default privileges dan public/client function default EXECUTE untuk `postgres/public`; existing profile self-service grants dan question admin CRUD grants tetap ada; sensitive answer columns tetap tidak terbaca.
+- Migration ini hanya untuk STAGING; jangan salin ke PRODUCTION tanpa review/approval. Objek baru yang memerlukan akses client harus diberi explicit GRANT pada migration masing-masing.
+
+### SECURITY DEFINER / function audit
+- Lima fungsi diperiksa: `admin_list_students`, `get_admin_questions`, `get_exam_review`, `get_leaderboard`, `submit_exam_attempt`. Semuanya owner `postgres`, SECURITY DEFINER, dan EXECUTE untuk authenticated; leaderboard juga EXECUTE untuk anon.
+- STAGING: kelima fungsi memakai `search_path=''`; source yang diperiksa menunjukkan pemeriksaan admin app_metadata + verified OTP untuk admin RPC, owner binding untuk exam review, dan opt-in leaderboard aggregate. Tetap wajib E2E negatif sebelum menerima EXECUTE grants.
+- PRODUCTION: `admin_list_students` memakai empty search_path tetapi OTP check conditional bila tabel OTP tersedia; tabel OTP tidak ada di production. `get_admin_questions`, `get_exam_review`, `submit_exam_attempt` memakai `search_path=public, pg_temp`; leaderboard memakai `search_path=public`. Seluruhnya SECURITY DEFINER owner postgres. Ini temuan P1 yang perlu perbaikan melalui migration terkoordinasi dan uji regresi, bukan perubahan otomatis.
+- Advisor warning authenticated EXECUTE tidak otomatis berarti vulnerability jika caller checks tepat; tetap harus diuji dengan akun anon, peserta, admin tanpa OTP, admin valid, dan owner/non-owner.
+
+### Advisor snapshot
+- STAGING Security/Performance/Health checks lengkap. Security warnings: anon EXECUTE pada opt-in `get_leaderboard()`; authenticated EXECUTE pada lima SECURITY DEFINER RPC; dua INFO RLS-enabled/no-policy untuk tabel OTP (service-role-only, expected). Performance: 7 auth RLS initplan warnings, 6 multiple-permissive-policy warnings, 6 unused-index INFO. Health: no findings.
+- PRODUCTION checks lengkap. Security: anon EXECUTE leaderboard, authenticated EXECUTE lima SECURITY DEFINER RPC, leaked-password protection disabled. Performance: 6 multiple-permissive-policy warnings dan 3 unused-index INFO. Health: no findings.
+- Policy consolidation tidak dilakukan karena butuh regression row-level dan E2E untuk memastikan OR semantics tidak berubah. Unused indexes tidak dihapus karena usage stats belum cukup untuk membuktikan tidak dipakai saat beban normal.
+
+### Website Admin code review on PR #4
+- Bank soal memuat melalui RPC `get_admin_questions()`; create/update/delete dan import CSV memakai table writes yang dibatasi RLS. Tidak ditemukan SELECT langsung kolom jawaban untuk memuat daftar soal.
+- Peserta dimuat melalui RPC `admin_list_students()`.
+- Analitik membaca `exam_attempts`; transaksi membaca hanya delapan kolom allowlist `payment_orders`.
+- Materi menggunakan direct table CRUD dan bergantung pada RLS admin OTP.
+- Dashboard membaca agregat dan aktivitas melalui Supabase client, bergantung pada RLS admin OTP.
+- Route `/admin/pengguna` pada PR #4 hanya menyediakan daftar/search/pagination peserta; belum ada workflow perubahan role/status akun. Modul transaksi dan analitik bersifat read-only pada implementasi yang diperiksa.
+- PR #4 logout handlers masih memanggil `auth.signOut()` langsung; helper revocation `signOutAdmin` tersedia pada PR #8, belum terkonsolidasi ke PR #4. Jangan mengklaim logout/revocation lintas client selesai sebelum helper yang sama diintegrasikan dan diuji.
+- Vercel preview PR #4 yang ditemukan READY berasal dari head lama `78b22442...`; workflow GitHub `Admin Flutter APK` SUCCESS pada head yang sama. Ini bukan web build terkini atau OTP/device E2E.
+
+### OTP / E2E gate
+- STAGING Edge Function `admin-email-otp` tetap ACTIVE v1, `verify_jwt=true`; PRODUCTION tidak memiliki Edge Function.
+- Keberadaan tiga custom secrets staging tetap UNKNOWN/NOT VERIFIED melalui tool yang tersedia. Status sebelumnya tercatat belum dikonfigurasi; tidak ada nilai secret dibaca/ditampilkan.
+- Tidak ada runtime invoke/inbox/browser session atau synthetic Auth identities yang tersedia pada eksekusi ini. Tidak ada OTP E2E yang diklaim lulus.
+- Send/email received, valid/wrong/expired/replay, cooldown, rate limit, status, session expiry, logout/revocation, old token, admin no-OTP/valid-OTP, candidate isolation, CAT submit/review, transaction row isolation, dan full CRUD E2E tetap NOT RUN/BLOCKED.
+
+### Status dan recovery
+- Migration `20261206231811` bersifat forward-only. Jika aplikasi mendatang mengalami kegagalan karena default ACL tertutup, recovery harus berupa migration baru yang memberikan GRANT eksplisit hanya kepada role/objek yang dibutuhkan setelah identifikasi; jangan mengembalikan blanket default grants. Existing ACL tidak perlu rollback karena tidak diubah.
+- Risiko tersisa: production table ACL dan SECURITY DEFINER search_path/OTP gating; production migration source unreconciled; supabase_admin default ACL broad; staging custom secrets/runtime E2E; RLS performance findings; PR #4 divergence dan missing role/status CRUD.
+- **P1 tetap BLOCKED / NOT COMPLETE. PR #8 tetap DRAFT / OPEN / NOT MERGED. PR #4 tetap DRAFT / OPEN / NOT MERGED. No production changes, no merge, no deploy.**
