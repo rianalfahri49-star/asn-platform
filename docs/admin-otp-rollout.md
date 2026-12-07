@@ -21,3 +21,23 @@ This rollout is intentionally staged. Do not apply the OTP database migration un
 - Never expose the service-role key to the browser or APK.
 - Google OAuth is deliberately excluded from this rollout and can be handled later from a computer.
 - The migration is tracked but is not applied to production yet.
+
+## Execution snapshot — 7 Dec 2026
+
+Read-only audit against the current project state:
+- GitHub `main`: `75244020ddb50ad453dc255b5fecea32e20ba739`.
+- PR #4 head: `1bdf2c118d7d4dce5b10521227517c8698cfe71f`; branch is 22 commits ahead / 13 behind current main. No merge, reset, force-push, or branch rewrite was performed.
+- STAGING `dnlrktjcgkpowzbmntss`: ACTIVE_HEALTHY; 22 migration records; `admin-email-otp` ACTIVE v1 with `verify_jwt=true`. The OTP schema is already recorded in staging; do not replay its migration.
+- PRODUCTION `xrkrzzfcyobrcauxtzaj`: 19 migration records, including `20261205181758`; do not replay it. No production migration, function, secret, auth, or config change was made.
+- STAGING custom secret presence for `RESEND_API_KEY`, `OTP_FROM_EMAIL`, and `OTP_PEPPER` is UNKNOWN / NOT VERIFIED. The available execution tools do not expose Edge Function secret inventory or a signed-in Dashboard session. Verify/configure these three names in Supabase Dashboard > Edge Functions > Secrets using staging-only values; never share values in chat or GitHub.
+- No live send/receive/verify test, negative OTP test, synthetic-user CRUD, browser route test, or Android device test was run in this execution. No E2E PASS is claimed.
+
+## Integration and acceptance gaps found
+
+- PR #4 still calls Supabase Auth `signOut()` directly in the web routes and its OTP function source does not contain the server-side `logout` action. PR #8 already contains the shared `app/admin/admin-session.ts`, Edge Function revocation action, and mobile revocation-before-signOut implementation. Consolidate that existing PR #8 implementation into PR #4; do not create a second logout mechanism.
+- PR #4 source-level bank-soal listing uses `get_admin_questions()`; direct CRUD on `questions` relies on OTP-gated RLS. Material CRUD similarly relies on OTP-gated RLS. This is source review only, not runtime acceptance.
+- Dashboard, analytics, and transactions are read-oriented. User management is read/search/paginated through `admin_list_students`; role/status mutation was not found in the reviewed implementation. Confirm whether that mutation is in an approved server-side contract before claiming participant administration CRUD.
+- Admin pages are client-rendered and use browser Supabase clients. Database RLS/RPC guards are present in staging, but server-rendered route authorization and route-level anonymous/candidate tests remain unverified.
+- Branch sync remains pending. PR #4 and PR #8 both diverge from main by 13 commits; PR #8 is 62 commits ahead / 1 behind PR #4. Do not blindly merge/rebase until the main-only commits and overlapping files are reviewed.
+
+Acceptance remains BLOCKED until secrets are verified, OTP email and negative tests pass, logout/revocation is integrated and tested across web/mobile, all required module CRUD/allowlists and row isolation pass, and current-head CI/E2E evidence is attached. Production remains untouched.
