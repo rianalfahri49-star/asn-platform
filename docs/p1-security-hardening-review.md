@@ -688,3 +688,15 @@ Secret and runtime status:
 - Production `xrkrzzfcyobrcauxtzaj` remains read-only; its 19 migration records include `20261205181758`. Never replay that migration. No production deployment or config change was performed.
 
 Status remains **P1 BLOCKED / Website Admin NOT READY FOR ACCEPTANCE**. Do not merge either PR, deploy production, or report completion until the staging secrets, real OTP flow, negative authorization, logout revocation, full CRUD/row isolation, and current-head CI/E2E evidence are all verified.
+
+## PRODUCTION effective ACL recheck — 7 Dec 2026
+
+Read-only `has_table_privilege` and `has_column_privilege` checks were repeated on `xrkrzzfcyobrcauxtzaj`. This refines earlier targeted findings:
+- The five earlier targeted checks now return false: anon SELECT `exam_attempts`; authenticated DELETE `profiles`; authenticated TRUNCATE `questions`; authenticated SELECT `payment_orders.payment_url`; authenticated SELECT `payment_orders.provider_payload`.
+- This does **not** mean production ACL is least-privilege. Broad explicit table ACL remains on the reviewed public tables. Examples: anon has SELECT on `learning_materials`, `profiles`, and `user_subscriptions`; authenticated retains DELETE/TRUNCATE on `exam_attempts`, `learning_materials`, `payment_orders`, `profiles`, and `user_subscriptions`; anon/authenticated also retain various INSERT/UPDATE/DELETE/REFERENCES/TRIGGER/MAINTAIN grants. RLS may restrict row visibility and DML, but it does not neutralize TRUNCATE or remove unnecessary grants.
+- Production postgres-created default ACL remains broad for future sequences (`USAGE/SELECT`), functions (`EXECUTE` to anon/authenticated), and tables (broad DML/REFERENCES/TRIGGER/TRUNCATE/MAINTAIN). Platform-managed supabase_admin defaults are also broad; do not alter these without vendor guidance and evidence of application object ownership.
+- No public sequences currently exist. Staging has the same residual postgres-created future sequence default ACL; the staging public-default candidate closed future table/function grants only.
+- Production `get_admin_questions()` remains SECURITY DEFINER with `search_path=public, pg_temp` and checks only `app_metadata.role=admin`, not verified OTP. Production `admin_list_students()` checks the OTP table only conditionally when it exists; the OTP table is absent in production, so the verified-session check is not effective. Production has no admin-email-otp Edge Function.
+- The source for applied production migration `20261205181758` is archived under `supabase/recovered_migrations`; never replay it. Existing migration ledger, not the repository's active migration filenames, remains authoritative for applied status.
+
+No production writes were performed. Treat the residual ACL and missing production OTP as critical release blockers; propose narrow forward-only candidates for review and test them on staging only. Do not mass-revoke, modify supabase_admin defaults, or deploy production.
