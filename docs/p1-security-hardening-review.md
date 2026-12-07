@@ -656,3 +656,35 @@ Two existing read-only DO-block regression scripts were executed against `dnlrkt
 - `supabase/sql/production_privilege_remediation_regression.sql`: PASS (no exception; empty result set). Confirms anon cannot SELECT `exam_attempts`, client profiles DELETE is denied, client questions TRUNCATE is denied, payment table-level SELECT is denied, the eight authenticated payment columns remain allowlisted, and sensitive payment columns remain denied.
 Both scripts are read-only assertions; they do not alter schema or ACLs. The first script's header still names candidate version `20261207061500`, while the applied staging migration history/source is `20261206231811`; this documentation/header mismatch does not change the assertions but should be normalized in a future docs-only edit.
 These SQL assertions do not substitute for synthetic-user row isolation, CAT, OTP, or HTTP/CRUD E2E.
+
+## Execution snapshot — 7 Dec 2026, current revalidation
+
+Repository and branch state:
+- Current `main`: `75244020ddb50ad453dc255b5fecea32e20ba739`.
+- PR #4 head at audit start: `1bdf2c118d7d4dce5b10521227517c8698cfe71f`, 22 ahead / 13 behind main.
+- PR #8 head at audit start: `c30e2036ca5f2f63632a27b07365e39c56387e93`, 83 ahead / 13 behind main; relative to PR #4, PR #8 is 62 ahead / 1 behind.
+- Documentation-only update on PR #4 was committed as `f1b5762aa3412d74381b00985022cde5ccc2bcc2`. No code, SQL, Edge Function deployment, migration, or production change was made by this audit.
+
+Current STAGING read-only checks:
+- Project `dnlrktjcgkpowzbmntss` ACTIVE_HEALTHY; migration ledger contains 22 records, including `20261206231811_candidate_public_default_privilege_hardening`.
+- Edge Function `admin-email-otp` is ACTIVE v1 with `verify_jwt=true`.
+- Effective column privilege assertions remain false for client reads of `questions.correct_answer`, `questions.explanation`, `payment_orders.payment_url`, and `payment_orders.provider_payload`.
+- Existing public sequences: none returned by `pg_sequences`. However, postgres-created future sequence default ACL still grants `USAGE/SELECT` to anon/authenticated (`rwU`); this is a residual default-ACL surface and requires a narrowly scoped candidate plus regression evidence before any change.
+- Post-hardening postgres-created future table defaults no longer grant client DML; postgres-created future function EXECUTE defaults are restricted to postgres/service_role. The sequence default ACL is distinct and was not closed by the current candidate.
+- Platform-managed `supabase_admin` defaults remain broad. Do not alter them without vendor guidance and evidence that application objects are created under that owner.
+- Existing explicit `MAINTAIN` grants remain on several current public tables: anon on `exam_attempts`, `learning_materials`, `payment_orders`, `questions`, and `user_subscriptions`; authenticated on those plus `profiles`. `user_study_activity` has no such client grant. These are maintenance privileges, not row SELECT, but remain outside least-privilege review and must not be removed without a contract/ownership impact assessment.
+- The current staging RLS inventory still contains multiple permissive participant/admin policies on questions, materials, profiles, attempts, payment orders, and subscriptions. Preserve semantics; do not drop policies without route/CAT regression evidence.
+
+Current code integration findings:
+- PR #8 already provides the single intended logout implementation: `app/admin/admin-session.ts` calls Edge Function `action=logout`, checks successful server revocation, and only then calls Supabase Auth signOut. Its Edge Function revokes outstanding challenges and deletes the verified-session row. APK Admin's `AdminAuthService.signOut()` follows the same order.
+- PR #4's branch source still has direct Auth signOut paths and its Edge Function version lacks the logout action. Consolidate PR #8's existing implementation into PR #4; do not duplicate or independently redesign it.
+- PR #4 admin pages use client-side Supabase clients. Data access is guarded by staging RLS/RPC, but server-rendered route authorization and anonymous/candidate route tests are not yet evidenced.
+- Bank-soal listing uses `get_admin_questions()`; question writes use direct table CRUD protected by OTP-gated RLS. Materials use direct CRUD protected by OTP-gated RLS. Users are read/search/paginated through `admin_list_students`; no role/status mutation was found in the reviewed module. Analytics and transactions are read-only; payment reads use the approved non-sensitive column allowlist.
+- Dashboard aggregate reads and participant isolation have not been exercised with synthetic authenticated identities in this execution.
+
+Secret and runtime status:
+- Custom staging secrets `RESEND_API_KEY`, `OTP_FROM_EMAIL`, and `OTP_PEPPER` remain UNKNOWN / NOT VERIFIED. The available tools do not provide Edge Function secret inventory or authenticated Dashboard access. Do not infer secret presence from an ACTIVE function.
+- No authenticated Edge Function invocation, mailbox receipt, synthetic Auth identity, browser session, or Android device was available. OTP send/receive/valid/wrong/expired/replay/cooldown/rate-limit/max-attempts/status/session-expiry/logout/revocation/old-token tests and all CRUD/row-isolation/CAT/payment E2E remain NOT RUN.
+- Production `xrkrzzfcyobrcauxtzaj` remains read-only; its 19 migration records include `20261205181758`. Never replay that migration. No production deployment or config change was performed.
+
+Status remains **P1 BLOCKED / Website Admin NOT READY FOR ACCEPTANCE**. Do not merge either PR, deploy production, or report completion until the staging secrets, real OTP flow, negative authorization, logout revocation, full CRUD/row isolation, and current-head CI/E2E evidence are all verified.
