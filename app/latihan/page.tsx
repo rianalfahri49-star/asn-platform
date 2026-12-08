@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, LoaderCircle, RotateCcw } from "lucide-react";
 import { getExamReviewAction, submitExamAction, type ExamReviewItem, type RawExamAnswer } from "../simulasi/actions";
+import { elapsedSeconds as getElapsedSeconds } from "../../lib/exam-timer.mjs";
 
 type Question = { id: string; category: "TWK" | "TIU" | "TKP"; topic: string; question: string; options: string[] };
 type Result = { attempt_id: string; total_questions: number; correct_answers: number; score: number };
@@ -44,10 +45,12 @@ export default function LatihanPage() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [review, setReview] = useState<ExamReviewItem[]>([]);
+  const startedAtRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     if (!supabase) {
       setError("Bank soal belum aktif. Supabase perlu dikonfigurasi oleh admin.");
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -86,7 +89,10 @@ export default function LatihanPage() {
 
   useEffect(() => {
     if (!started || finished) return;
-    const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000);
+    if (startedAtRef.current === null) return;
+    const timer = window.setInterval(() => {
+      setSeconds(getElapsedSeconds(startedAtRef.current as number));
+    }, 1000);
     return () => window.clearInterval(timer);
   }, [started, finished]);
 
@@ -103,7 +109,10 @@ export default function LatihanPage() {
       is_marked: false,
     }));
     const title = "Latihan " + (category === "SEMUA" ? "SKD" : category);
-    const response = await submitExamAction(rawAnswers, seconds, title, category === "SEMUA" ? "SKD" : category);
+    const elapsedSeconds = startedAtRef.current === null
+      ? seconds
+      : getElapsedSeconds(startedAtRef.current);
+    const response = await submitExamAction(rawAnswers, elapsedSeconds, title, category === "SEMUA" ? "SKD" : category);
     if (!response.success) {
       setError(response.error);
       setSubmitting(false);
@@ -119,6 +128,7 @@ export default function LatihanPage() {
   }
 
   function restart() {
+    startedAtRef.current = null;
     setAnswers({});
     setIndex(0);
     setSeconds(0);
@@ -132,11 +142,11 @@ export default function LatihanPage() {
   }
 
   if (loading && !questions.length) {
-    return <main className="grid min-h-screen place-items-center"><LoaderCircle className="animate-spin text-blue-600" /></main>;
+    return <main className="celadon-app grid min-h-screen place-items-center"><LoaderCircle className="animate-spin text-blue-600" /></main>;
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 pb-16">
+    <main className="celadon-app min-h-screen bg-slate-50 pb-16">
       <header className="border-b bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600"><ArrowLeft size={17} /> Beranda</Link>
@@ -168,7 +178,7 @@ export default function LatihanPage() {
             </div>
             {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
             {!isAuthenticated && <p className="mt-4 text-sm text-amber-700">Masuk terlebih dahulu untuk memulai dan menyimpan hasil latihan. <Link href="/masuk?next=/latihan" className="font-bold underline">Masuk / daftar</Link></p>}
-            <button disabled={!questions.length || loading || !isAuthenticated} onClick={() => setStarted(true)} className="mt-5 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">
+            <button disabled={!questions.length || loading || !isAuthenticated} onClick={() => { startedAtRef.current = Date.now(); setSeconds(0); setStarted(true); }} className="mt-5 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">
               Mulai latihan
             </button>
           </section>

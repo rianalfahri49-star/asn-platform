@@ -211,3 +211,26 @@ main:not(.celadon-home) select:focus {
   outline: 2px solid #9ad0b2;
   outline-offset: 1px;
 }
+
+/* Shared Celadon skin for participant-facing pages only. */
+.celadon-app{--ca-bg:#f1f6f3;--ca-card:#fbfdfb;--ca-ink:#203740;--ca-muted:#71817f;--ca-jade:#80cdb0;--ca-deep:#347d65;--ca-line:#dce7e2;min-height:100vh;background:var(--ca-bg)!important;color:var(--ca-ink);font-family:'Albert Sans',Arial,sans-serif}
+.celadon-app h1,.celadon-app h2,.celadon-app h3,.celadon-app b,.celadon-app strong{font-family:'Outfit','Albert Sans',sans-serif}
+.celadon-app header{background:rgba(249,252,250,.94)!important;border-color:var(--ca-line)!important;backdrop-filter:blur(14px)}
+.celadon-app header a,.celadon-app header b,.celadon-app header span{color:#536d63}
+.celadon-app header .text-blue-600,.celadon-app header .text-blue-700{color:var(--ca-deep)!important}
+.celadon-app .bg-white{background:var(--ca-card)!important}
+.celadon-app .bg-slate-50,.celadon-app .bg-slate-100{background:#eaf2ed!important}
+.celadon-app .bg-blue-50,.celadon-app .bg-blue-100{background:#e2f1e8!important}
+.celadon-app .bg-blue-600,.celadon-app .bg-blue-700{background:#5eae8a!important;color:#143f31!important}
+.celadon-app .bg-blue-950{background:#284d40!important}
+.celadon-app .text-blue-600,.celadon-app .text-blue-700,.celadon-app .text-blue-800{color:#347d65!important}
+.celadon-app .text-blue-100{color:#e3f2e9!important}
+.celadon-app .border-blue-200,.celadon-app .border-blue-300,.celadon-app .border-blue-500{border-color:#a9d6bf!important}
+.celadon-app .border-slate-100,.celadon-app .border-slate-200,.celadon-app .border{border-color:var(--ca-line)}
+.celadon-app .text-slate-950,.celadon-app .text-slate-900,.celadon-app .text-slate-800{color:var(--ca-ink)!important}
+.celadon-app .text-slate-700,.celadon-app .text-slate-600,.celadon-app .text-slate-500{color:var(--ca-muted)!important}
+.celadon-app .rounded-3xl.border,.celadon-app article,.celadon-app section.rounded-3xl{box-shadow:0 10px 28px rgba(59,91,74,.055)}
+.celadon-app button,.celadon-app a{transition:background-color .18s ease,border-color .18s ease,transform .18s ease}
+.celadon-app button:focus-visible,.celadon-app a:focus-visible,.celadon-app input:focus-visible{outline:3px solid rgba(91,170,132,.35);outline-offset:2px}
+.celadon-app input,.celadon-app textarea,.celadon-app select{border-color:#d5e3db;background:#fff;color:var(--ca-ink)}
+@media(max-width:640px){.celadon-app{font-size:15px}.celadon-app main>div,.celadon-app main>section{min-width:0}.celadon-app .px-5{padding-left:1rem;padding-right:1rem}.celadon-app .py-12{padding-top:2rem;padding-bottom:2rem}}
