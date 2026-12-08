@@ -425,7 +425,7 @@ export default function SimulasiPage() {
         )}
 
         {error && !showConfirmModal && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
-        {submissionUncertain && <p className="mt-2 text-sm text-slate-600">Untuk mencegah hasil ganda, pengiriman sesi ini dikunci sampai statusnya diperiksa. <Link href="/akun" className="font-bold text-blue-700 underline">Periksa riwayat akun</Link>.</p>
+        {submissionUncertain && <p className="mt-2 text-sm text-slate-600">Untuk mencegah hasil ganda, pengiriman sesi ini dikunci sampai statusnya diperiksa. <Link href="/akun" className="font-bold text-blue-700 underline">Periksa riwayat akun</Link>.</p>}
       </div>
     </main>
   );

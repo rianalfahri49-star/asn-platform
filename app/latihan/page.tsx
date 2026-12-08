@@ -236,7 +236,7 @@ export default function LatihanPage() {
           <section className="rounded-3xl border bg-white p-7 text-center shadow-sm">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-600"><CheckCircle2 size={28} /></span>
             <h2 className="mt-4 text-2xl font-black">Latihan selesai!</h2>
-            <p className="mt-2 text-slate-500">Hasil sesi latihanmu dihitung oleh server</p>
+            <p className="mt-2 text-slate-500">Hasil sesi latihanmu dihitung oleh server</p>}
             <div className="mx-auto mt-6 grid max-w-lg grid-cols-2 gap-3">
               <div className="rounded-2xl bg-blue-50 p-5"><p className="text-sm text-blue-700">Skor latihan</p><p className="mt-1 text-3xl font-black text-blue-900">{result.score}</p></div>
               <div className="rounded-2xl bg-emerald-50 p-5"><p className="text-sm text-emerald-700">Pilihan terbaik</p><p className="mt-1 text-3xl font-black text-emerald-900">{result.correct_answers}/{result.total_questions}</p></div>
