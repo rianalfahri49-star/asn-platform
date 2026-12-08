@@ -56,3 +56,23 @@ test("website package remains Paket Reguler free with no checkout flow", async (
   await expect(page.getByText("Rp0", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Mulai belajar gratis" })).toHaveAttribute("href", "/masuk");
 });
+
+test("sitemap lists public participant routes and robots excludes private account routes", async ({ request }) => {
+  const sitemapResponse = await request.get("/sitemap.xml");
+  expect(sitemapResponse.ok()).toBe(true);
+  const sitemap = await sitemapResponse.text();
+
+  for (const route of ["/materi", "/contoh-soal", "/latihan", "/simulasi", "/peringkat", "/paket"]) {
+    expect(sitemap).toContain(`https://suksescpns.vercel.app${route}`);
+  }
+  for (const privateRoute of ["/akun", "/masuk", "/lupa-password", "/reset-password"]) {
+    expect(sitemap).not.toContain(`https://suksescpns.vercel.app${privateRoute}`);
+  }
+
+  const robotsResponse = await request.get("/robots.txt");
+  expect(robotsResponse.ok()).toBe(true);
+  const robots = await robotsResponse.text();
+  expect(robots).toContain("Disallow: /akun");
+  expect(robots).toContain("Disallow: /masuk");
+  expect(robots).toContain("https://suksescpns.vercel.app/sitemap.xml");
+});
