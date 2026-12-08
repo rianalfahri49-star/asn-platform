@@ -109,7 +109,7 @@ export async function submitExamAction(
         score: row.score,
       },
     };
-  } catch (error) {
+  } catch {
     return { success: false, error: "Koneksi terputus saat mengumpulkan ujian. Status penyimpanan belum dapat dipastikan; periksa riwayat akun sebelum mengirim ulang.", retryable: false };
   }
 }
@@ -139,7 +139,7 @@ export async function getExamReviewAction(attemptId: string): Promise<ExamReview
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!url || !key) return { success: false, error: "Konfigurasi database belum tersedia.", retryable: true };
+    if (!url || !key) return { success: false, error: "Konfigurasi database belum tersedia." };
 
     const cookieStore = await cookies();
     const supabase = createServerClient(url, key, {
