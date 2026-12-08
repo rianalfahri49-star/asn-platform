@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowLeft, CheckCircle2, Clock3, Flag, LoaderCircle, RotateCcw } from "lucide-react";
 import { getExamReviewAction, submitExamAction, type ExamReviewItem, type RawExamAnswer } from "./actions";
-import { claimAutoSubmit, durationFromDeadline, remainingSeconds } from "../../lib/exam-timer.mjs";
+import { claimAutoSubmit, claimSubmission, durationFromDeadline, remainingSeconds } from "../../lib/exam-timer.mjs";
 
 type Question = {
   id: string;
@@ -62,6 +62,8 @@ export default function SimulasiPage() {
   const [review, setReview] = useState<ExamReviewItem[]>([]);
   const deadlineRef = useRef<number | null>(null);
   const autoFinishTriggeredRef = useRef(false);
+  const submissionInFlightRef = useRef(false);
+  const [submissionUncertain, setSubmissionUncertain] = useState(false);
 
   const load = useCallback(async () => {
     if (!db) {
@@ -111,7 +113,7 @@ export default function SimulasiPage() {
   const current = questions[idx];
 
   const finish = useCallback(async () => {
-    if (submitting || done || !questions.length) return;
+    if (submitting || done || !questions.length || !claimSubmission(submissionInFlightRef)) return;
     setSubmitting(true);
     setError("");
 
@@ -131,6 +133,8 @@ export default function SimulasiPage() {
     const response = await submitExamAction(rawAnswers, elapsedSeconds);
     if (!response.success) {
       setError(response.error);
+      if (response.retryable) submissionInFlightRef.current = false;
+      else setSubmissionUncertain(true);
       setSubmitting(false);
       return;
     }
@@ -166,6 +170,8 @@ export default function SimulasiPage() {
   function reset() {
     deadlineRef.current = null;
     autoFinishTriggeredRef.current = false;
+    submissionInFlightRef.current = false;
+    setSubmissionUncertain(false);
     setAnswers({});
     setMarked([]);
     setIdx(0);
@@ -318,7 +324,7 @@ export default function SimulasiPage() {
               </div>
               <button
                 onClick={() => setShowConfirmModal(true)}
-                disabled={submitting}
+                disabled={submitting || submissionUncertain}
                 className="mt-6 w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
               >
                 Kumpulkan ujian
@@ -409,7 +415,7 @@ export default function SimulasiPage() {
                 <button onClick={() => { setShowConfirmModal(false); setError(""); }} disabled={submitting} className="flex-1 rounded-xl border px-4 py-3 text-sm font-bold text-slate-700 disabled:opacity-50">
                   Batal
                 </button>
-                <button onClick={() => void finish()} disabled={submitting} className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+                <button onClick={() => void finish()} disabled={submitting || submissionUncertain} className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
                   {submitting && <LoaderCircle size={16} className="animate-spin" />}
                   {submitting ? "Mengirim..." : "Ya, Kumpulkan"}
                 </button>
@@ -418,7 +424,8 @@ export default function SimulasiPage() {
           </div>
         )}
 
-        {error && !showConfirmModal && <p className="mt-4 text-sm text-red-600">{error}</p>}
+        {error && !showConfirmModal && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
+        {submissionUncertain && <p className="mt-2 text-sm text-slate-600">Untuk mencegah hasil ganda, pengiriman sesi ini dikunci sampai statusnya diperiksa. <Link href="/akun" className="font-bold text-blue-700 underline">Periksa riwayat akun</Link>.</p>
       </div>
     </main>
   );

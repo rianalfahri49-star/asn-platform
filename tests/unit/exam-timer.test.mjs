@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { elapsedSeconds, remainingSeconds, durationFromDeadline, claimAutoSubmit } from "../../lib/exam-timer.mjs";
+import { elapsedSeconds, remainingSeconds, durationFromDeadline, claimAutoSubmit, claimSubmission } from "../../lib/exam-timer.mjs";
 
 test("elapsed time uses wall-clock time rather than interval ticks", () => {
   assert.equal(elapsedSeconds(10_000, 16_500), 6);
@@ -35,4 +35,13 @@ test("CAT auto-submit guard does not claim while a submission is ineligible", ()
   const guard = { current: false };
   assert.equal(claimAutoSubmit(guard, false), false);
   assert.equal(guard.current, false);
+});
+
+
+test("manual submission guard rejects concurrent duplicate claims until reset", () => {
+  const guard = { current: false };
+  assert.equal(claimSubmission(guard), true);
+  assert.equal(claimSubmission(guard), false);
+  guard.current = false;
+  assert.equal(claimSubmission(guard), true);
 });
