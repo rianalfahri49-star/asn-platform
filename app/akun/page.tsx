@@ -52,6 +52,7 @@ export default function AkunPage() {
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [studyDays, setStudyDays] = useState<StudyDay[]>([]);
   const [message, setMessage] = useState("Memuat akun...");
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -137,8 +138,21 @@ export default function AkunPage() {
   }
 
   async function logout() {
-    await supabase?.auth.signOut();
-    window.location.href = "/";
+    if (!supabase || loggingOut) return;
+    setLoggingOut(true);
+    setMessage("Mengakhiri sesi...");
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setMessage("Belum berhasil keluar. Periksa koneksi lalu coba kembali.");
+        setLoggingOut(false);
+        return;
+      }
+      window.location.assign("/");
+    } catch {
+      setMessage("Belum berhasil keluar. Periksa koneksi lalu coba kembali.");
+      setLoggingOut(false);
+    }
   }
 
   const total = attempts.length;
@@ -181,8 +195,8 @@ export default function AkunPage() {
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600">
             <ArrowLeft size={17} /> Beranda
           </Link>
-          <button onClick={logout} className="inline-flex items-center gap-2 text-sm font-bold text-slate-500">
-            <LogOut size={16} /> Keluar
+          <button onClick={logout} disabled={loggingOut} className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 disabled:cursor-wait disabled:opacity-60">
+            <LogOut size={16} /> {loggingOut ? "Keluar..." : "Keluar"}
           </button>
         </div>
       </header>
