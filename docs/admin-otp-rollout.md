@@ -51,3 +51,7 @@ Acceptance remains BLOCKED until secrets are verified, OTP email and negative te
 - PR #4 remains the sole integration path. This source port is not a full merge/rebase of PR #8 and must be reviewed against the complete branch diff before merge.
 - Staging-only default ACL candidate for postgres-created future public sequences was applied and verified as migration version `20261209145417`; migration source is committed on PR #8. A disposable probe sequence confirmed anon/authenticated have no USAGE/SELECT/UPDATE, while service_role retains USAGE/UPDATE. Probe sequence was dropped. Production was untouched.
 - Acceptance remains BLOCKED pending staging function deployment after secret verification, live OTP and negative tests, route and CRUD E2E, and final CI.
+### CI result — 9 Dec 2026
+- GitHub Actions run `48330017617` completed SUCCESS: Flutter analyze PASS, Flutter tests PASS (2/2), staging client config step PASS. Staging APK build and artifact upload were SKIPPED because repository variables `SUPABASE_STAGING_URL` and `SUPABASE_STAGING_PUBLISHABLE_KEY` are unset. No APK artifact was generated.
+- PR #4 Vercel status is SUCCESS. This does not replace browser route/E2E or OTP backend tests.
+- STAGING Edge Function `admin-email-otp` remains ACTIVE version 1; no deploy of the updated logout source has occurred.
