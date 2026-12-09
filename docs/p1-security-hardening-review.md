@@ -713,3 +713,6 @@ No production writes were performed. Treat the residual ACL and missing producti
 - GitHub Actions run `48330027178` completed SUCCESS: Flutter analyze PASS, Flutter tests PASS (2/2), staging client config step PASS. Staging APK build and artifact upload were SKIPPED because repository variables `SUPABASE_STAGING_URL` and `SUPABASE_STAGING_PUBLISHABLE_KEY` are unset. No APK artifact was generated.
 - PR #8 Vercel status was still PENDING at last check. PR #4 Vercel status is SUCCESS.
 - STAGING Edge Function `admin-email-otp` remains ACTIVE version 1; updated logout source is not deployed.
+
+### Runtime verification correction — 9 Dec 2026
+Read-only fetch of STAGING `admin-email-otp` confirms ACTIVE version 1, `verify_jwt=true`, and deployed `index.ts` exactly matches the current PR #4 source text (10,895 characters), including `action=logout` challenge consumption and verified-session deletion. This supersedes earlier wording that deployment was pending. Runtime source parity is established; actual OTP send/receive/verify and logout revocation transaction are still NOT tested. Secret presence remains UNKNOWN / NOT VERIFIED.
