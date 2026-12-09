@@ -700,3 +700,12 @@ Read-only `has_table_privilege` and `has_column_privilege` checks were repeated 
 - The source for applied production migration `20261205181758` is archived under `supabase/recovered_migrations`; never replay it. Existing migration ledger, not the repository's active migration filenames, remains authoritative for applied status.
 
 No production writes were performed. Treat the residual ACL and missing production OTP as critical release blockers; propose narrow forward-only candidates for review and test them on staging only. Do not mass-revoke, modify supabase_admin defaults, or deploy production.
+
+## Follow-up execution — 9 Dec 2026
+
+- Applied a narrowly scoped STAGING-only default ACL migration, ledger version `20261209145417`, for future public-schema sequences created by postgres: `ALTER DEFAULT PRIVILEGES ... REVOKE ALL PRIVILEGES ... FROM anon, authenticated`. Existing sequences are not modified; service_role and supabase_admin defaults are preserved.
+- Verification: disposable public probe sequence returned false for anon/authenticated USAGE, SELECT, and UPDATE; service_role retained USAGE and UPDATE. Probe was dropped. The staging migration ledger now contains 23 entries. Production ledger and schema remain untouched.
+- Migration source: `supabase/migrations/20261209145417_staging_postgres_sequence_default_acl.sql` on this branch. It is explicitly a staging-only candidate and must not be replayed in production.
+- Ported the existing PR #8 logout/revocation source into PR #4: shared web helper, web auth gate, Edge Function logout action, APK auth service, and APK dashboard now use server revocation before Auth signOut. This was a source integration only; the STAGING Edge Function was not deployed.
+- STAGING secrets `RESEND_API_KEY`, `OTP_FROM_EMAIL`, `OTP_PEPPER` remain UNKNOWN / NOT VERIFIED. No live OTP, route, CRUD, or device E2E was run. No production writes/deployments were performed.
+- PR #4 remains the sole integration path. The source port is not a full PR #8 merge; review all overlapping files and branch history before any merge.
