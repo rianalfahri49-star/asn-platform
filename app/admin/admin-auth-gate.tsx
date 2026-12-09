@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { signOutAdmin } from "./admin-session";
 
 type Props = {
   client: SupabaseClient;
@@ -130,11 +131,18 @@ export default function AdminAuthGate({ client, user, onUserChange, onVerified }
   }
 
   async function backToLogin() {
-    await client.auth.signOut();
-    onUserChangeRef.current(null);
-    setCode("");
-    setMessage("");
-    setStep("login");
+    setBusy(true);
+    try {
+      await signOutAdmin(client);
+      onUserChangeRef.current(null);
+      setCode("");
+      setMessage("");
+      setStep("login");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Gagal mencabut sesi admin.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
