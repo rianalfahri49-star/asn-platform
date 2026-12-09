@@ -716,3 +716,7 @@ No production writes were performed. Treat the residual ACL and missing producti
 
 ### Runtime verification correction — 9 Dec 2026
 Read-only fetch of STAGING `admin-email-otp` confirms ACTIVE version 1, `verify_jwt=true`, and deployed `index.ts` exactly matches the current PR #4 source text (10,895 characters), including `action=logout` challenge consumption and verified-session deletion. This supersedes earlier wording that deployment was pending. Runtime source parity is established; actual OTP send/receive/verify and logout revocation transaction are still NOT tested. Secret presence remains UNKNOWN / NOT VERIFIED.
+
+### Preview anonymous-route smoke test — 9 Dec 2026
+- PR #4 preview routes `/admin`, `/admin/dashboard`, `/admin/pengguna`, `/admin/soal`, `/admin/materi`, `/admin/analitik`, `/admin/transaksi`, `/api/health`, and `/` all redirected anonymously to Vercel login (302); no application content or participant/admin data was exposed.
+- This is Vercel platform-level protection only, not proof of the application-level admin login/OTP guard. Vercel browser sign-in setup has been initiated so the preview can be reached without creating an app admin session; rerun route tests after sign-in is saved.
