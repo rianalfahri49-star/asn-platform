@@ -41,3 +41,13 @@ Read-only audit against the current project state:
 - Branch sync remains pending. PR #4 and PR #8 both diverge from main by 13 commits; PR #8 is 62 commits ahead / 1 behind PR #4. Do not blindly merge/rebase until the main-only commits and overlapping files are reviewed.
 
 Acceptance remains BLOCKED until secrets are verified, OTP email and negative tests pass, logout/revocation is integrated and tested across web/mobile, all required module CRUD/allowlists and row isolation pass, and current-head CI/E2E evidence is attached. Production remains untouched.
+
+## Follow-up execution — 9 Dec 2026
+
+- Ported the existing PR #8 shared admin logout/revocation implementation into PR #4 (no duplicate mechanism): added `app/admin/admin-session.ts`; updated `app/admin/admin-auth-gate.tsx`, `supabase/functions/admin-email-otp/index.ts`, `apps/admin_mobile/lib/features/auth/admin_auth_service.dart`, and `apps/admin_mobile/lib/features/dashboard/dashboard_screen.dart`.
+- Web back-to-login and APK logout now invoke Edge Function `action=logout` and require a successful server revocation response before Supabase Auth signOut.
+- The PR #4 Edge Function source now contains logout revocation of outstanding challenges and the verified-session row. **The function has not been deployed to STAGING**; do not treat source changes as runtime activation.
+- No OTP email send/receive/verify test was possible. The three STAGING secrets remain unverified, and the Edge Function secret inventory/deployment action is unavailable in this session.
+- PR #4 remains the sole integration path. This source port is not a full merge/rebase of PR #8 and must be reviewed against the complete branch diff before merge.
+- Staging-only default ACL candidate for postgres-created future public sequences was applied and verified as migration version `20261209145417`; migration source is committed on PR #8. A disposable probe sequence confirmed anon/authenticated have no USAGE/SELECT/UPDATE, while service_role retains USAGE/UPDATE. Probe sequence was dropped. Production was untouched.
+- Acceptance remains BLOCKED pending staging function deployment after secret verification, live OTP and negative tests, route and CRUD E2E, and final CI.
