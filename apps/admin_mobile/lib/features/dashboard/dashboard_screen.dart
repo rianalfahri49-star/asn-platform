@@ -6,6 +6,7 @@ import '../students/students_screen.dart';
 import '../content/content_screen.dart';
 import '../reports/reports_screen.dart';
 import '../payments/payments_screen.dart';
+import '../auth/admin_auth_service.dart';
 import 'admin_dashboard_service.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -17,12 +18,14 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late final AdminDashboardService _service;
+  late final AdminAuthService _authService;
   late Future<DashboardMetrics> _metrics;
 
   @override
   void initState() {
     super.initState();
     _service = AdminDashboardService(Supabase.instance.client);
+    _authService = AdminAuthService(Supabase.instance.client);
     _metrics = _service.loadMetrics();
   }
 
@@ -33,9 +36,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _signOut() async {
-    await Supabase.instance.client.auth.signOut();
-    if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+    try {
+      await _authService.signOut();
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Sesi admin belum berhasil dicabut: $error')),
+      );
+    }
   }
 
   @override
