@@ -55,3 +55,6 @@ Acceptance remains BLOCKED until secrets are verified, OTP email and negative te
 - GitHub Actions run `48330017617` completed SUCCESS: Flutter analyze PASS, Flutter tests PASS (2/2), staging client config step PASS. Staging APK build and artifact upload were SKIPPED because repository variables `SUPABASE_STAGING_URL` and `SUPABASE_STAGING_PUBLISHABLE_KEY` are unset. No APK artifact was generated.
 - PR #4 Vercel status is SUCCESS. This does not replace browser route/E2E or OTP backend tests.
 - STAGING Edge Function `admin-email-otp` remains ACTIVE version 1; no deploy of the updated logout source has occurred.
+
+### Runtime verification correction — 9 Dec 2026
+A read-only fetch of the deployed STAGING Edge Function `admin-email-otp` confirms it is ACTIVE (version 1, `verify_jwt=true`) and its deployed `index.ts` is an exact byte-for-byte text match with the current PR #4 source (10,895 characters). It includes `action=logout`, challenge consumption, and verified-session deletion. Therefore the previous note saying the logout source was not deployed is superseded. This confirms deployed source parity, **not** successful live OTP email delivery or a successful revocation transaction. Custom secrets remain unverified and live tests remain NOT RUN.
