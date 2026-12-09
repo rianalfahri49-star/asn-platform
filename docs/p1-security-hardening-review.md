@@ -709,3 +709,7 @@ No production writes were performed. Treat the residual ACL and missing producti
 - Ported the existing PR #8 logout/revocation source into PR #4: shared web helper, web auth gate, Edge Function logout action, APK auth service, and APK dashboard now use server revocation before Auth signOut. This was a source integration only; the STAGING Edge Function was not deployed.
 - STAGING secrets `RESEND_API_KEY`, `OTP_FROM_EMAIL`, `OTP_PEPPER` remain UNKNOWN / NOT VERIFIED. No live OTP, route, CRUD, or device E2E was run. No production writes/deployments were performed.
 - PR #4 remains the sole integration path. The source port is not a full PR #8 merge; review all overlapping files and branch history before any merge.
+### CI result — 9 Dec 2026
+- GitHub Actions run `48330027178` completed SUCCESS: Flutter analyze PASS, Flutter tests PASS (2/2), staging client config step PASS. Staging APK build and artifact upload were SKIPPED because repository variables `SUPABASE_STAGING_URL` and `SUPABASE_STAGING_PUBLISHABLE_KEY` are unset. No APK artifact was generated.
+- PR #8 Vercel status was still PENDING at last check. PR #4 Vercel status is SUCCESS.
+- STAGING Edge Function `admin-email-otp` remains ACTIVE version 1; updated logout source is not deployed.
