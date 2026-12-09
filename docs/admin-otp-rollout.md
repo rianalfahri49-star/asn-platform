@@ -58,3 +58,9 @@ Acceptance remains BLOCKED until secrets are verified, OTP email and negative te
 
 ### Runtime verification correction — 9 Dec 2026
 A read-only fetch of the deployed STAGING Edge Function `admin-email-otp` confirms it is ACTIVE (version 1, `verify_jwt=true`) and its deployed `index.ts` is an exact byte-for-byte text match with the current PR #4 source (10,895 characters). It includes `action=logout`, challenge consumption, and verified-session deletion. Therefore the previous note saying the logout source was not deployed is superseded. This confirms deployed source parity, **not** successful live OTP email delivery or a successful revocation transaction. Custom secrets remain unverified and live tests remain NOT RUN.
+
+### Preview anonymous-route smoke test — 9 Dec 2026
+- Tested the PR #4 Vercel preview without signing in at `/admin`, `/admin/dashboard`, `/admin/pengguna`, `/admin/soal`, `/admin/materi`, `/admin/analitik`, `/admin/transaksi`, `/api/health`, and `/`.
+- Every route redirected to Vercel login (302); no application content or participant/admin data was exposed.
+- This proves Vercel preview access protection only. It does **not** test the app's own login/OTP gate or anonymous behavior behind the Vercel edge.
+- Vercel preview requires an authenticated Vercel browser session to reach the application. A secure browser sign-in setup was initiated; after it is saved, rerun these route tests with Vercel SSO active but without an app admin session to test application-level gating.
