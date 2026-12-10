@@ -64,3 +64,40 @@ A read-only fetch of the deployed STAGING Edge Function `admin-email-otp` confir
 - Every route redirected to Vercel login (302); no application content or participant/admin data was exposed.
 - This proves Vercel preview access protection only. It does **not** test the app's own login/OTP gate or anonymous behavior behind the Vercel edge.
 - Vercel preview requires an authenticated Vercel browser session to reach the application. A secure browser sign-in setup was initiated; after it is saved, rerun these route tests with Vercel SSO active but without an app admin session to test application-level gating.
+
+
+## Website Admin Web execution — 10 Dec 2026
+
+### Implemented on PR #4
+- Consolidated the existing signOutAdmin() revocation-before-Supabase-signOut helper into all Website Admin Web logout entry points: dashboard, shared data view (participants/analytics/transactions), question bank, and materials. Failed server revocation is surfaced and does not silently clear the local session.
+- Added a dedicated Admin Web CI workflow at .github/workflows/admin-web.yml with npm dependency install, ESLint, TypeScript typecheck, Next.js production build, and Playwright route-guard tests.
+- Added Playwright coverage for /admin redirect and unauthenticated access to dashboard, participants, question bank, materials, analytics, and transactions.
+- Associated the Email and Password labels with their inputs for accessible form labels and stable Playwright selectors.
+
+### Verified results
+- PR #4 head at the time of this report: 50467ef29d54ab5bfcfa4a255d75a93c20994ac1.
+- GitHub Actions Admin Web CI run #5 (48472788619): SUCCESS — lint PASS, typecheck PASS, Next.js build PASS, Playwright route guards PASS (7 tests total: admin index redirect + 6 protected routes).
+- Vercel Preview for commit 50467ef: READY — https://suksescpns-nleckhjwl-rokok-sin.vercel.app.
+- Earlier Admin Web CI run #4 (48472400832) passed lint/typecheck/build but Playwright failed because the form labels were not associated with the inputs. The markup was corrected in 50467ef; run #5 is the passing rerun.
+- These are web-specific checks. Flutter/APK workflow results are not counted as Website Admin Web evidence.
+
+### STAGING security review (read-only)
+- STAGING project dnlrktjcgkpowzbmntss is ACTIVE_HEALTHY and has 23 migration records. admin-email-otp is ACTIVE v1 with verify_jwt=true.
+- RLS policies inspected for profiles, questions, learning_materials, exam_attempts, payment_orders, and user_subscriptions apply the OTP verification predicate to admin-only access.
+- admin_list_students(text,integer,integer) and get_admin_questions() are SECURITY DEFINER with empty search_path, owner postgres, no anon EXECUTE, and explicit trusted admin-role + verified-session checks.
+- The admin transaction view's column selection matches the STAGING authenticated SELECT allowlist for payment_orders; restricted provider payload/payment URL fields are not included.
+- Security-definer inventory shows the OTP challenge RPCs are service_role-only; the public leaderboard is the only inspected SECURITY DEFINER RPC executable by anon and is intended as a public aggregate. This is metadata/policy review, not a full adversarial function test.
+- No STAGING DDL, grants, RLS, RPC, secrets, or Edge Function deployment was changed in this execution. Production was not accessed for writes.
+
+### Remaining blockers — acceptance is NOT COMPLETE
+- OTP secrets RESEND_API_KEY, OTP_FROM_EMAIL, and OTP_PEPPER remain UNKNOWN / NOT VERIFIED. No live email send, receive, valid verify, wrong-code, expiry, replay, cooldown, rate-limit, session-expiry, or revocation transaction test was performed.
+- No signed-in Vercel preview browser session was available for manual app-level browser verification behind Vercel SSO. CI Playwright covers unauthenticated route gates only.
+- No authenticated admin CRUD, candidate/anon negative matrix against live STAGING, row isolation, or payment data HTTP E2E was performed.
+- Participant listing supports server-side search and pagination, but participant role/status mutation is not present in the reviewed web implementation and no approved role-management Edge Function/RPC was found.
+- No package catalog table or package-management RPC exists in the inspected STAGING public schema. Premium remains represented through user_subscriptions.package_id; do not invent a package CRUD backend or website checkout.
+- Analytics and transactions are capped at 500 rows without server pagination. Question search/category filtering is client-side after loading the complete RPC result; question and material lists have no server pagination, and materials have no search filter.
+- Responsive layout was source-reviewed (desktop sidebar, mobile horizontal nav, responsive grids and horizontally scrollable tables), but authenticated dashboard/module visual tests at desktop/tablet/mobile widths remain NOT RUN.
+- The repository does not expose a discoverable MASTER-SKILL file at the checked main paths; the current docs/project-governance/MASTER-COORDINATION-PLAN.md and Issue #6 coordination decisions were used as the governing references.
+- PR #4 remains DRAFT and unmerged. Branch remains divergent from main; no rebase, reset, force-push, merge, or production write was performed by the Website Admin implementation work.
+
+Decision: NO-GO for completion/release. The Website Admin Web lint, typecheck, build, and anonymous route-guard Playwright checks pass, but live OTP, authenticated E2E, complete package/role functionality, module pagination/filtering, and responsive authenticated verification remain outstanding.
