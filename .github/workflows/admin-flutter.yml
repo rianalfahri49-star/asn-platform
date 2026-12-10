@@ -1,0 +1,71 @@
+name: Admin Flutter APK
+
+on:
+  pull_request:
+    paths:
+      - "apps/admin_mobile/**"
+      - "supabase/functions/admin-email-otp/**"
+      - "supabase/sql/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/admin-flutter.yml"
+  workflow_dispatch:
+
+jobs:
+  analyze-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/admin_mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android platform project
+        run: flutter create --platforms=android --org com.suksescpns --project-name sukses_cpns_admin .
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+      - name: Test
+        run: flutter test
+      - name: Check staging client configuration
+        id: staging_config
+        shell: bash
+        run: |
+          if [[ -z "${SUPABASE_STAGING_URL}" || -z "${SUPABASE_STAGING_PUBLISHABLE_KEY}" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::APK build skipped: set SUPABASE_STAGING_URL and SUPABASE_STAGING_PUBLISHABLE_KEY repository variables to build a staging-only artifact."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          SUPABASE_STAGING_URL: ${{ vars.SUPABASE_STAGING_URL }}
+          SUPABASE_STAGING_PUBLISHABLE_KEY: ${{ vars.SUPABASE_STAGING_PUBLISHABLE_KEY }}
+      - name: Build release APK (STAGING only)
+        if: steps.staging_config.outputs.configured == 'true'
+        env:
+          SUPABASE_STAGING_URL: ${{ vars.SUPABASE_STAGING_URL }}
+          SUPABASE_STAGING_PUBLISHABLE_KEY: ${{ vars.SUPABASE_STAGING_PUBLISHABLE_KEY }}
+        run: |
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL="$SUPABASE_STAGING_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_STAGING_PUBLISHABLE_KEY"
+      - name: Upload staging APK artifact
+        if: steps.staging_config.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sukses-cpns-admin-staging-apk
+          path: apps/admin_mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
