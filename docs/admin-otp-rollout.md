@@ -101,3 +101,11 @@ A read-only fetch of the deployed STAGING Edge Function `admin-email-otp` confir
 - PR #4 remains DRAFT and unmerged. Branch remains divergent from main; no rebase, reset, force-push, merge, or production write was performed by the Website Admin implementation work.
 
 Decision: NO-GO for completion/release. The Website Admin Web lint, typecheck, build, and anonymous route-guard Playwright checks pass, but live OTP, authenticated E2E, complete package/role functionality, module pagination/filtering, and responsive authenticated verification remain outstanding.
+
+
+### Production deployment incident correction — 10 Dec 2026
+- A GitHub file-creation call for .github/workflows/admin-web.yml omitted the branch argument and briefly committed that workflow file directly to main. The file was immediately removed by a revert commit; current main is e5c301a7f16affc125ac383bb44714642ef2cc52 and the workflow file is not present on main.
+- Vercel automatically deployed the resulting main head to the Production target. Current production deployment dpl_FbgtnzC19erY4ABPBqyZD8HRPhJx is READY and points at e5c301a7. This was an unintended production redeployment; no Supabase Production database, migration, RLS, secrets, or Edge Function write was performed.
+- The previous production deployment was b58d148a05454a20fc029c256e8694a707001319 (dpl_9aSx239ZPmAuUwK5NEHFHzRQNxsm). Comparing b58d148 to e5c301 shows 15 commits ahead / 12 files changed, including existing main-branch page metadata/layout, robots, sitemap, and MASTER-COORDINATION-PLAN changes. The transient workflow add/revert itself nets to no workflow-file change, but the automatic deployment also shipped the main-branch changes already present after b58d148.
+- No rollback was attempted because reverting to the previous production deployment could undo other workstream changes already committed to main. Master Chat must review the production deployment and decide whether to retain it or authorize a rollback after cross-workstream impact review.
+- This incident is separate from the PR #4 Website Admin Preview deployment and is explicitly disclosed; do not claim that Vercel Production was untouched.
