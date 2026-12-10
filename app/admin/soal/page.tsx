@@ -4,6 +4,7 @@ import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useSta
 import { createBrowserClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
 import AdminAuthGate from "../admin-auth-gate";
+import { signOutAdmin } from "../admin-session";
 import { BookOpen, Download, LogOut, Search, Trash2, Upload, X } from "lucide-react";
 
 type Category = "TWK" | "TIU" | "TKP";
@@ -24,7 +25,7 @@ export default function AdminPage() {
   useEffect(()=>{ if(!supabase) return; supabase.auth.getUser().then(({data})=>{ const u=data.user; setUser(u); setIsAdmin(false); }); },[supabase]);
   const loadQuestions=useCallback(async()=>{ if(!supabase) return; const {data,error}=await supabase.rpc("get_admin_questions"); if(error){setMessage(error.message);return;} setQuestions((data||[]) as Question[]); },[supabase]);
   useEffect(()=>{if(isAdmin) void loadQuestions();},[isAdmin,loadQuestions]);
-  async function logout(){await supabase?.auth.signOut();setUser(null);setIsAdmin(false);setQuestions([]);}
+  async function logout(){if(!supabase)return;try{await signOutAdmin(supabase);setUser(null);setIsAdmin(false);setQuestions([]);setMessage("");}catch(error){setMessage(error instanceof Error?error.message:"Gagal mencabut sesi admin.");}}
   function edit(q:Question){setEditing(q.id);setForm({...q,options:[...q.options,...Array(Math.max(0,5-q.options.length)).fill("")].slice(0,5)});window.scrollTo({top:0,behavior:"smooth"});}
   async function save(e:FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setMessage("");const payload={...form,options:form.options.map((v,i)=>({key:"ABCDE"[i],text:v})).filter(x=>x.text.trim()).map(x=>x.text)};const result=editing?await supabase.from("questions").update(payload).eq("id",editing):await supabase.from("questions").insert(payload);setBusy(false);if(result.error){setMessage(result.error.message);return;}setForm(emptyForm);setEditing(null);setMessage("Soal berhasil disimpan.");await loadQuestions();}
   async function remove(id:string){if(!supabase||!confirm("Hapus soal ini?"))return;const {error}=await supabase.from("questions").delete().eq("id",id);if(error){setMessage(error.message);return;}setMessage("Soal dihapus.");await loadQuestions();}
