@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowLeft, CheckCircle2, Clock3, Flag, LoaderCircle, RotateCcw } from "lucide-react";
 import { getExamReviewAction, submitExamAction, type ExamReviewItem, type RawExamAnswer } from "./actions";
+import { claimAutoSubmit, claimSubmission, durationFromDeadline, remainingSeconds } from "../../lib/exam-timer.mjs";
 
 type Question = {
   id: string;
@@ -59,10 +60,15 @@ export default function SimulasiPage() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [review, setReview] = useState<ExamReviewItem[]>([]);
+  const deadlineRef = useRef<number | null>(null);
+  const autoFinishTriggeredRef = useRef(false);
+  const submissionInFlightRef = useRef(false);
+  const [submissionUncertain, setSubmissionUncertain] = useState(false);
 
   const load = useCallback(async () => {
     if (!db) {
       setError("Simulasi memerlukan koneksi Supabase. Silakan hubungi admin.");
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -107,7 +113,7 @@ export default function SimulasiPage() {
   const current = questions[idx];
 
   const finish = useCallback(async () => {
-    if (submitting || done || !questions.length) return;
+    if (submitting || done || !questions.length || !claimSubmission(submissionInFlightRef)) return;
     setSubmitting(true);
     setError("");
 
@@ -118,9 +124,17 @@ export default function SimulasiPage() {
     }));
 
     const sessionLimit = Math.min(MAX_LIMIT, questions.length * SECONDS_PER_QUESTION);
-    const response = await submitExamAction(rawAnswers, sessionLimit - remaining);
+    const remainingAtSubmit = deadlineRef.current === null
+      ? remaining
+      : remainingSeconds(deadlineRef.current);
+    const elapsedSeconds = deadlineRef.current === null
+      ? Math.min(sessionLimit, Math.max(0, sessionLimit - remainingAtSubmit))
+      : durationFromDeadline(sessionLimit, deadlineRef.current);
+    const response = await submitExamAction(rawAnswers, elapsedSeconds);
     if (!response.success) {
       setError(response.error);
+      if (response.retryable) submissionInFlightRef.current = false;
+      else setSubmissionUncertain(true);
       setSubmitting(false);
       return;
     }
@@ -137,16 +151,27 @@ export default function SimulasiPage() {
   }, [answers, done, marked, questions, remaining, submitting]);
 
   useEffect(() => {
-    if (!started || done || submitting) return;
-    if (remaining <= 0) {
-      void finish();
-      return;
-    }
-    const timer = window.setTimeout(() => setRemaining((value) => value - 1), 1000);
-    return () => window.clearTimeout(timer);
+    if (!started || done || submitting || deadlineRef.current === null) return;
+    const updateRemaining = () => {
+      const deadline = deadlineRef.current;
+      if (deadline === null) return;
+      setRemaining(remainingSeconds(deadline));
+    };
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(timer);
+  }, [started, done, submitting]);
+
+  useEffect(() => {
+    const eligible = started && !done && !submitting && remaining <= 0 && deadlineRef.current !== null;
+    if (claimAutoSubmit(autoFinishTriggeredRef, eligible)) void finish();
   }, [started, done, submitting, remaining, finish]);
 
   function reset() {
+    deadlineRef.current = null;
+    autoFinishTriggeredRef.current = false;
+    submissionInFlightRef.current = false;
+    setSubmissionUncertain(false);
     setAnswers({});
     setMarked([]);
     setIdx(0);
@@ -162,7 +187,7 @@ export default function SimulasiPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50">
+    <main className="celadon-app min-h-screen bg-slate-50">
       <header className="border-b bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600">
@@ -205,7 +230,7 @@ export default function SimulasiPage() {
             {!isAuthenticated && <p className="mt-4 text-sm text-amber-700">Masuk terlebih dahulu untuk memulai dan menyimpan hasil simulasi. <Link href="/masuk?next=/simulasi" className="font-bold underline">Masuk / daftar</Link></p>}
             <button
               disabled={!questions.length || loading || !isAuthenticated}
-              onClick={() => setStarted(true)}
+              onClick={() => { autoFinishTriggeredRef.current = false; deadlineRef.current = Date.now() + remaining * 1000; setStarted(true); }}
               className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-40"
             >
               {loading && <LoaderCircle className="animate-spin" size={17} />}
@@ -230,11 +255,14 @@ export default function SimulasiPage() {
                 <span className="text-sm font-bold text-slate-500">Soal {idx + 1} dari {questions.length}</span>
                 <button
                   onClick={() => setMarked((items) => items.includes(current.id) ? items.filter((id) => id !== current.id) : [...items, current.id])}
+                  aria-pressed={marked.includes(current.id)}
+                  aria-label={marked.includes(current.id) ? "Hapus tanda ragu-ragu dari soal ini" : "Tandai soal ini sebagai ragu-ragu"}
                   className={"inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold " + (marked.includes(current.id) ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600")}
                 >
                   <Flag size={14} />{marked.includes(current.id) ? "Hapus tanda ragu" : "Tandai ragu-ragu"}
                 </button>
               </div>
+              <p className="mt-2 text-xs text-slate-500">Penanda ragu-ragu hanya berlaku selama sesi ini dan tidak disimpan ke riwayat setelah ujian dikumpulkan.</p>
 
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full rounded-full bg-blue-600" style={{ width: ((idx + 1) / questions.length * 100) + "%" }} />
@@ -296,7 +324,7 @@ export default function SimulasiPage() {
               </div>
               <button
                 onClick={() => setShowConfirmModal(true)}
-                disabled={submitting}
+                disabled={submitting || submissionUncertain}
                 className="mt-6 w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
               >
                 Kumpulkan ujian
@@ -387,7 +415,7 @@ export default function SimulasiPage() {
                 <button onClick={() => { setShowConfirmModal(false); setError(""); }} disabled={submitting} className="flex-1 rounded-xl border px-4 py-3 text-sm font-bold text-slate-700 disabled:opacity-50">
                   Batal
                 </button>
-                <button onClick={() => void finish()} disabled={submitting} className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+                <button onClick={() => void finish()} disabled={submitting || submissionUncertain} className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
                   {submitting && <LoaderCircle size={16} className="animate-spin" />}
                   {submitting ? "Mengirim..." : "Ya, Kumpulkan"}
                 </button>
@@ -396,7 +424,8 @@ export default function SimulasiPage() {
           </div>
         )}
 
-        {error && !showConfirmModal && <p className="mt-4 text-sm text-red-600">{error}</p>}
+        {error && !showConfirmModal && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
+        {submissionUncertain && <p className="mt-2 text-sm text-slate-600">Untuk mencegah hasil ganda, pengiriman sesi ini dikunci sampai statusnya diperiksa. <Link href="/akun" className="font-bold text-blue-700 underline">Periksa riwayat akun</Link>.</p>}
       </div>
     </main>
   );

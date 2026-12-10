@@ -41,7 +41,7 @@ export default function MasukPage() {
       } else setMessage("Pendaftaran berhasil. Periksa email untuk konfirmasi sebelum masuk.");
     }
   }
-  return <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10">
+  return <main className="celadon-app grid min-h-screen place-items-center bg-slate-50 px-4 py-10">
     <section className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-7 shadow-xl sm:p-9">
       <Link href="/" className="inline-flex items-center gap-2 font-black text-slate-900"><span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-white"><GraduationCap/></span>Sukses<span className="text-blue-600">CPNS</span></Link>
       <h1 className="mt-8 text-2xl font-black text-slate-950">{mode==="login"?"Selamat datang kembali":"Buat akun belajar"}</h1>
