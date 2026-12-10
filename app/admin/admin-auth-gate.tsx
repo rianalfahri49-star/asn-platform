@@ -154,10 +154,10 @@ export default function AdminAuthGate({ client, user, onUserChange, onVerified }
         {step === "login" || !user ? (
           <form onSubmit={login} className="mt-5">
             <p className="text-sm text-slate-500">Masuk menggunakan email administrator dan kata sandi.</p>
-            <label className="mt-5 block text-sm font-semibold">Email</label>
-            <input required type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} className="mt-2 w-full rounded-xl border p-3" />
-            <label className="mt-4 block text-sm font-semibold">Password</label>
-            <input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border p-3" />
+            <label htmlFor="admin-email" className="mt-5 block text-sm font-semibold">Email</label>
+            <input id="admin-email" required type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} className="mt-2 w-full rounded-xl border p-3" />
+            <label htmlFor="admin-password" className="mt-4 block text-sm font-semibold">Password</label>
+            <input id="admin-password" required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border p-3" />
             <button disabled={busy} className="mt-6 w-full rounded-xl bg-blue-600 p-3 font-bold text-white disabled:opacity-50">{busy ? "Memeriksa..." : "Masuk"}</button>
           </form>
         ) : (
