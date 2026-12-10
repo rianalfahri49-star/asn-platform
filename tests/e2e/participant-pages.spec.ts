@@ -36,6 +36,14 @@ test("login form exposes accessible labels and password recovery navigation", as
   await expect(page.getByRole("link", { name: /lupa password/i })).toBeVisible();
 });
 
+test("password recovery and reset forms expose accessible labels", async ({ page }) => {
+  await page.goto("/lupa-password");
+  await expect(page.getByLabel("Email pemulihan")).toBeVisible();
+
+  await page.goto("/reset-password");
+  await expect(page.getByLabel("Password baru")).toBeVisible();
+  await expect(page.getByLabel("Konfirmasi password baru")).toBeVisible();
+});
 
 test("free sample question flow reveals explanation and advances category", async ({ page }) => {
   await page.goto("/contoh-soal");
