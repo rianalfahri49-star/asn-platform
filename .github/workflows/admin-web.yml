@@ -1,0 +1,46 @@
+name: Admin Web CI
+
+on:
+  pull_request:
+    paths:
+      - "app/admin/**"
+      - "tests/admin-web/**"
+      - "playwright.config.ts"
+      - "package.json"
+      - "next.config.*"
+      - "tsconfig.json"
+      - ".github/workflows/admin-web.yml"
+  workflow_dispatch:
+
+jobs:
+  admin-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://admin-web-test.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: admin-web-playwright-anon-placeholder
+      - name: Playwright admin route guards
+        run: npx playwright test
+        env:
+          CI: "true"
+          NEXT_PUBLIC_SUPABASE_URL: https://admin-web-test.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: admin-web-playwright-anon-placeholder
