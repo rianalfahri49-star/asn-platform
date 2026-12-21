@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "app/**"
+      - "docs/content-bank/**"
+      - "scripts/audit-content-bank.mjs"
       - "lib/**"
       - "tests/**"
       - "package.json"
