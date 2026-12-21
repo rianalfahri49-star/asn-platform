@@ -241,24 +241,35 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Kode OTP salah." }, 400);
     }
 
-    const now = new Date();
-    const { data: consumed, error: consumeError } = await admin
-      .from("admin_email_otp_challenges")
-      .update({ consumed_at: now.toISOString() })
-      .eq("id", challenge.id)
-      .eq("code_hash", expectedHash)
-      .eq("attempts", challenge.attempts)
-      .is("consumed_at", null)
-      .select("id")
-      .maybeSingle();
+    // The database locks the challenge row and evaluates expiry using clock_timestamp()
+    // after the lock is acquired. A client-side timestamp predicate is not sufficient:
+    // the UPDATE could wait on a row lock until after expiry.
+    const { data: consumedRows, error: consumeError } = await admin.rpc(
+      "admin_consume_email_otp_challenge",
+      {
+        p_challenge_id: challenge.id,
+        p_user_id: user.id,
+        p_session_id: sessionId,
+        p_code_hash: expectedHash,
+        p_attempts: challenge.attempts,
+      },
+    );
+    const consumed = Array.isArray(consumedRows) ? consumedRows[0] : null;
 
-    if (consumeError || !consumed) return json({ error: "Kode OTP sudah digunakan. Minta kode baru." }, 409);
+    if (consumeError) {
+      console.error("OTP challenge consume failed", consumeError);
+      return json({ error: "Tidak dapat memproses verifikasi. Coba lagi." }, 503);
+    }
+    if (!consumed?.consumed_at) {
+      return json({ error: "Kode OTP sudah kedaluwarsa atau sudah digunakan. Minta kode baru." }, 409);
+    }
 
+    const verifiedAt = new Date(consumed.consumed_at);
     const { error: sessionError } = await admin.from("admin_verified_sessions").upsert({
       user_id: user.id,
       session_id: sessionId,
-      verified_at: now.toISOString(),
-      expires_at: new Date(now.getTime() + 8 * 60 * 60 * 1000).toISOString(),
+      verified_at: verifiedAt.toISOString(),
+      expires_at: new Date(verifiedAt.getTime() + 8 * 60 * 60 * 1000).toISOString(),
     });
     if (sessionError) {
       console.error("Verified session write failed", sessionError);
