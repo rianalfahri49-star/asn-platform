@@ -71,14 +71,13 @@ E. Semua pengendalian otomatis efektif jika disetujui pimpinan
 **Kunci: C.** Bacaan membedakan keberadaan dokumentasi dari kecukupan desain dan efektivitas operasi.
 
 ### TIU-24 — Penalaran urutan
-Empat laporan A, B, C, dan D diselesaikan berurutan. A harus selesai sebelum C; D harus selesai setelah B; B harus pertama. Urutan yang memenuhi ketentuan adalah …
+Empat laporan A, B, C, dan D diselesaikan berurutan. B harus pertama; A harus sebelum C; dan D harus setelah C. Urutan yang memenuhi ketentuan adalah …
 A. B, A, C, D
 B. A, B, D, C
 C. B, D, A, C
 D. C, B, A, D
 E. D, B, A, C
-**Kunci: A.** B berada pertama, A sebelum C, dan D setelah B. Opsi C juga memenuhi ketiga syarat (B pertama, A sebelum C, D setelah B); karena itu soal ini memiliki dua jawaban dan **tidak layak dipakai**. Revisi: syarat tambahan “D harus setelah C” diberlakukan. Dengan syarat tambahan tersebut hanya urutan B, A, C, D yang memenuhi.
-**Catatan editorial:** gunakan versi soal dengan syarat tambahan “D harus setelah C”; kunci A.
+**Kunci: A.** Hanya urutan B, A, C, D yang memenuhi: B pertama, A sebelum C, dan D setelah C.
 
 ## TKP — orientasi hasil, pengembangan diri, jejaring, integritas
 
@@ -241,7 +240,7 @@ E. Mengganti bukti dengan pernyataan lisan
 | **Total** | | **24** |
 
 ## Catatan reviewer
-1. TIU-24 di atas memuat revisi eksplisit; versi final harus mempertahankan syarat tambahan “D harus setelah C” sehingga hanya opsi A benar. Sebelum publikasi, lebih baik hapus catatan editorial dan tulis syarat lengkap pada stem.
+1. Periksa kembali setiap soal urutan agar seluruh syarat menghasilkan satu jawaban unik.
 2. Verifikasi kembali konsep standar audit intern, risk appetite, fraud triangle, dan istilah metodologi terhadap standar/regulasi yang berlaku pada tahun seleksi.
 3. TKP tetap simulasi internal; bukan kunci resmi atau skor resmi.
 4. Soal figural belum tercakup dan memerlukan aset visual tervalidasi.
