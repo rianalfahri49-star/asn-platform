@@ -53,7 +53,7 @@ E. Sebagian auditor internal bukan pegawai Inspektorat
 
 ### TIU-10 — Deret angka
 Tentukan angka berikutnya: 3, 6, 11, 18, 27, …
-A.  treinta
+A. 30
 B. 36
 C. 38
 D. 40
