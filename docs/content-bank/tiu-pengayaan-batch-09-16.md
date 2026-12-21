@@ -346,7 +346,7 @@ B. Auditor pasti independen
 C. Tidak ada konflik kepentingan (berdasarkan premis yang diberikan)
 D. Semua konflik diabaikan
 E. Penugasan otomatis batal
-**Kunci: C.** Dari tidak adanya pengungkapan tidak dapat disimpulkan secara pasti bahwa konflik tidak ada; bisa terjadi pelanggaran kewajiban.
+**Kunci: C.** Modus tollens: jika ada konflik maka wajib diungkap; karena tidak ada pengungkapan, berdasarkan premis disimpulkan tidak ada konflik.
 
 ### TIU-67 — Penalaran logis dan silogisme
 Semua buku inventaris diberi kode. Sebagian dokumen kantor adalah buku inventaris. Maka …
