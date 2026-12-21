@@ -109,3 +109,27 @@ Decision: NO-GO for completion/release. The Website Admin Web lint, typecheck, b
 - The previous production deployment was b58d148a05454a20fc029c256e8694a707001319 (dpl_9aSx239ZPmAuUwK5NEHFHzRQNxsm). Comparing b58d148 to e5c301 shows 15 commits ahead / 12 files changed, including existing main-branch page metadata/layout, robots, sitemap, and MASTER-COORDINATION-PLAN changes. The transient workflow add/revert itself nets to no workflow-file change, but the automatic deployment also shipped the main-branch changes already present after b58d148.
 - No rollback was attempted because reverting to the previous production deployment could undo other workstream changes already committed to main. Master Chat must review the production deployment and decide whether to retain it or authorize a rollback after cross-workstream impact review.
 - This incident is separate from the PR #4 Website Admin Preview deployment and is explicitly disclosed; do not claim that Vercel Production was untouched.
+
+
+## Follow-up security fix — atomic OTP consume (21 Dec 2026)
+
+A code review identified a time-of-check/time-of-use race in the previous `verify` flow: the Edge Function checked `expires_at` in JavaScript, then performed a later UPDATE that did not include an expiry predicate. A request delayed by database row-lock contention could therefore consume a code after its five-minute expiry.
+
+The PR #4 branch now contains:
+- `supabase/migrations/20261221120000_admin_otp_atomic_consume.sql`: service-role-only RPC `admin_consume_email_otp_challenge`.
+- `supabase/functions/admin-email-otp/index.ts`: verification calls the RPC. The RPC locks the challenge row first, then compares expiry with PostgreSQL `clock_timestamp()`; it returns a consumed timestamp only if the challenge is still valid, unused, and its hash/attempt count/session identity still match.
+- The verified admin session expiry is derived from the database consumption timestamp, not the earlier application-side time.
+
+This is a forward-only migration candidate. It has **not** been applied to STAGING or Production, and the updated Edge Function has **not** been deployed. Do not deploy the function before the migration is applied to STAGING.
+
+### Required regression test (STAGING only, disposable admin test account)
+
+1. Create a disposable OTP challenge for a dedicated test admin user/session using the existing service-role-only challenge RPC. Record only the challenge UUID; do not log the code or hash.
+2. In SQL session A, lock that challenge row with `SELECT ... FOR UPDATE` and keep the transaction open beyond the challenge expiry.
+3. Before expiry, in SQL session B call `admin_consume_email_otp_challenge(...)` with the correct challenge/user/session/hash/attempt values. It must block behind session A.
+4. After the expiry time has passed, commit session A.
+5. Session B must return zero rows, the challenge must not create a row in `admin_verified_sessions`, and the Edge Function must not report success.
+6. Repeat with a fresh, unexpired challenge and no lock contention. The RPC must return exactly one consumed timestamp; a second call must return zero rows.
+7. Also test wrong hash, wrong user, wrong session, changed attempts, consumed challenge, and concurrent duplicate verification. Only one verifier may receive a consumed timestamp.
+
+This regression must be automated or recorded with query outputs before marking the issue resolved. A source change alone is not proof of runtime behavior.
