@@ -96,3 +96,25 @@ Pemeriksaan ini adalah validasi statis dokumen. Pemeriksaan ini **tidak** membuk
 **NO-GO untuk publikasi final dan integrasi produksi.** Kuantitas 800 soal dan format dasar telah terverifikasi secara statis. Mutu akademik, kualitas pembahasan/distraktor, sumber, validasi psikometrik, serta integrasi aplikasi masih harus diselesaikan.
 
 Dokumen ini tidak mengubah aplikasi, database, migration, Supabase, konfigurasi deployment, atau Production.
+
+
+## 8. Pemeriksaan tambahan — format TKP dan kemiripan teks
+
+Pemeriksaan tambahan dilakukan setelah audit struktur awal:
+
+- Seluruh **200 butir TKP** berhasil dipindai. Setiap butir memiliki lima label opsi A–E.
+- Pada 28 butir TKP format lama, seluruh peta skor yang terbaca memiliki lima label unik A–E dan nilai berada pada rentang 1–5.
+- Pada 172 butir TKP pengayaan, format skor per opsi dan penanda respons dengan skor tertinggi tetap konsisten dengan skor maksimum.
+- Tidak ditemukan anomali format pada 200 butir TKP dalam pemeriksaan ini. Hasil ini hanya memeriksa struktur dan konsistensi skor, bukan validitas psikometrik atau kesesuaian dengan bobot resmi seleksi.
+
+Pemindaian kemiripan teks menemukan:
+- **116 pembahasan SKB-85–200** menggunakan satu kalimat pembahasan generik yang sama.
+- **TWK-49–200** memiliki delapan pola pembahasan yang masing-masing dipakai berulang (19 butir per pola).
+- Pemindaian exact-match atas stem hanya berhasil mem-parsing 780 record dari berkas yang dipindai dan tidak menemukan stem identik pada record yang berhasil diparsing. Karena parser tidak menangkap seluruh 800 record, hasil ini **bukan** bukti bahwa seluruh bank bebas duplikasi semantik atau duplikasi redaksional.
+
+### Implikasi dan tindak lanjut
+
+1. TKP lolos pemeriksaan format skor dasar; tetap wajib dilakukan review akademik atas skenario, gradasi skor, alasan tiap opsi, dan kesesuaian kebijakan tahun seleksi.
+2. Pembahasan TWK dan SKB yang berulang wajib ditulis ulang secara spesifik terhadap konsep/kasus tiap soal sebelum publikasi.
+3. Jalankan pemeriksaan duplikasi dengan parser yang memahami seluruh variasi format heading, lalu lakukan review kemiripan semantik secara terpisah.
+4. Jangan mengubah status bank menjadi siap publikasi hanya berdasarkan hasil pemeriksaan statis ini.
