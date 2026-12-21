@@ -52,6 +52,7 @@ export default function AkunPage() {
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [studyDays, setStudyDays] = useState<StudyDay[]>([]);
   const [message, setMessage] = useState("Memuat akun...");
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -77,10 +78,12 @@ export default function AkunPage() {
           .maybeSingle(),
         supabase.from("exam_attempts")
           .select("id,title,category,total_questions,correct_answers,score,duration_seconds,completed_at")
+          .eq("user_id", user.id)
           .order("completed_at", { ascending: false })
           .limit(10),
         supabase.from("user_study_activity")
           .select("activity_date,questions_answered,sessions_completed")
+          .eq("user_id", user.id)
           .order("activity_date", { ascending: false })
           .limit(400),
       ]);
@@ -137,8 +140,21 @@ export default function AkunPage() {
   }
 
   async function logout() {
-    await supabase?.auth.signOut();
-    window.location.href = "/";
+    if (!supabase || loggingOut) return;
+    setLoggingOut(true);
+    setMessage("Mengakhiri sesi...");
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setMessage("Belum berhasil keluar. Periksa koneksi lalu coba kembali.");
+        setLoggingOut(false);
+        return;
+      }
+      window.location.assign("/");
+    } catch {
+      setMessage("Belum berhasil keluar. Periksa koneksi lalu coba kembali.");
+      setLoggingOut(false);
+    }
   }
 
   const total = attempts.length;
@@ -175,14 +191,14 @@ export default function AkunPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50">
+    <main className="celadon-app min-h-screen bg-slate-50">
       <header className="border-b bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600">
             <ArrowLeft size={17} /> Beranda
           </Link>
-          <button onClick={logout} className="inline-flex items-center gap-2 text-sm font-bold text-slate-500">
-            <LogOut size={16} /> Keluar
+          <button onClick={logout} disabled={loggingOut} className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 disabled:cursor-wait disabled:opacity-60">
+            <LogOut size={16} /> {loggingOut ? "Keluar..." : "Keluar"}
           </button>
         </div>
       </header>
@@ -202,45 +218,24 @@ export default function AkunPage() {
         <section className="mt-8 rounded-2xl border bg-white p-5">
           <h2 className="font-extrabold">Profil dan target belajar</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <input
-              aria-label="Nama lengkap"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="rounded-xl border px-4 py-3"
-              placeholder="Nama lengkap"
-            />
+            <input aria-label="Nama lengkap" value={name} onChange={(event) => setName(event.target.value)} className="rounded-xl border px-4 py-3" placeholder="Nama lengkap" />
             <label className="flex items-center gap-2 text-sm text-slate-600">
-              <input
-                type="checkbox"
-                checked={leaderboard}
-                onChange={(event) => setLeaderboard(event.target.checked)}
-              />
+              <input type="checkbox" checked={leaderboard} onChange={(event) => setLeaderboard(event.target.checked)} />
               Tampilkan nama di peringkat publik
             </label>
             <label className="text-sm font-semibold text-slate-700">
               Target soal per hari
-              <select
-                value={dailyGoal}
-                onChange={(event) => setDailyGoal(Number(event.target.value))}
-                className="mt-2 block w-full rounded-xl border bg-white px-4 py-3"
-              >
+              <select value={dailyGoal} onChange={(event) => setDailyGoal(Number(event.target.value))} className="mt-2 block w-full rounded-xl border bg-white px-4 py-3">
                 {[5, 10, 15, 20, 25, 30, 40, 50, 75, 100].map((value) => (
                   <option key={value} value={value}>{value} soal per hari</option>
                 ))}
               </select>
             </label>
-            <button
-              onClick={() => void saveProfile()}
-              className="self-end rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white"
-            >
+            <button onClick={() => void saveProfile()} className="self-end rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white">
               Simpan pengaturan
             </button>
           </div>
-          {message && (
-            <p role="status" aria-live="polite" className="mt-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
-              {message}
-            </p>
-          )}
+          {message && <p role="status" aria-live="polite" className="mt-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">{message}</p>}
         </section>
 
         <section className="mt-8 grid gap-4 sm:grid-cols-2">
