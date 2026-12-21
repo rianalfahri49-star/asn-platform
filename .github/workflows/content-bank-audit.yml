@@ -1,4 +1,5 @@
 name: Content Bank Audit
+# Runs on the content branch so draft PRs targeting a feature branch still get an audit.
 
 on:
   push:
