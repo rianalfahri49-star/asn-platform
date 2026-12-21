@@ -343,7 +343,7 @@ E. Pemeriksaan hanya saat rusak
 Jika ada konflik kepentingan, auditor mengungkapkannya. Auditor tidak mengungkapkan konflik. Kesimpulan logis …
 A. Pasti ada konflik kepentingan
 B. Auditor pasti independen
-C. Tidak dapat dipastikan bahwa konflik kepentingan ada
+C. Tidak ada konflik kepentingan (berdasarkan premis yang diberikan)
 D. Semua konflik diabaikan
 E. Penugasan otomatis batal
 **Kunci: C.** Dari tidak adanya pengungkapan tidak dapat disimpulkan secara pasti bahwa konflik tidak ada; bisa terjadi pelanggaran kewajiban.
@@ -806,10 +806,10 @@ E. Rp1.057.500
 
 ### TIU-117 — Perbandingan dan proporsi
 Perbandingan jumlah berkas kategori A dan B adalah 2:3. Jika jumlah seluruh berkas 25, jumlah berkas kategori A adalah …
-A. 15
+A. 18
 B. 5
-C. 15
-D. 15
+C. 22
+D. 14
 E. 10
 **Kunci: E.** Jumlah bagian = 2+3=5; kategori A = 2/5 × 25 = 10.
 
