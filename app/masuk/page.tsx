@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { GraduationCap, LoaderCircle } from "lucide-react";
@@ -19,6 +19,13 @@ export default function MasukPage() {
   const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "signup") {
+      setMode("signup");
+    }
+  }, []);
+
   async function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault(); setMessage("");
     if(!supabase){setMessage("Layanan akun belum dikonfigurasi. Admin perlu menambahkan kredensial Supabase.");return;}
