@@ -1,0 +1,27 @@
+name: Content Bank Audit
+# Runs on the content branch so draft PRs targeting a feature branch still get an audit.
+
+on:
+  push:
+    branches:
+      - content/skd-skb-auditor-bank-v1
+    paths:
+      - "docs/content-bank/**"
+      - "scripts/audit-content-bank.mjs"
+      - ".github/workflows/content-bank-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Structural and repetition audit
+        run: node scripts/audit-content-bank.mjs
