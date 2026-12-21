@@ -27,6 +27,18 @@ test("admin index redirects to the dashboard and remains behind login", async ({
   await expect(page.locator('input[type="password"]')).toBeVisible();
 });
 
+test("legacy participant route redirects to the protected participant directory", async ({ page }) => {
+  await page.goto("/admin/peserta");
+  await expect(page).toHaveURL(/\/admin\/pengguna$/);
+  await expect(page.getByRole("heading", { name: "Admin Console" })).toBeVisible();
+});
+
+test("legacy reports route redirects to the protected analytics page", async ({ page }) => {
+  await page.goto("/admin/laporan");
+  await expect(page).toHaveURL(/\/admin\/analitik$/);
+  await expect(page.getByRole("heading", { name: "Admin Console" })).toBeVisible();
+});
+
 for (const route of adminRoutes) {
   test(route + " requires an authenticated admin session", async ({ page }) => {
     await page.goto(route);
