@@ -67,7 +67,7 @@ B. Rp196 juta
 C. Rp198 juta
 D. Rp200 juta
 E. Rp202 juta
-**Kunci: B.** Setelah turun 10% menjadi Rp180 juta; kenaikan 10% dari nilai baru adalah Rp18 juta, sehingga total Rp198 juta. **Kunci yang benar: C.**
+**Kunci: C.** Setelah turun 10% menjadi Rp180 juta; kenaikan 10% dari nilai baru adalah Rp18 juta, sehingga total Rp198 juta.
 
 ### TIU-28 — Rata-rata
 Nilai lima laporan adalah 70, 75, 80, 85, dan 90. Jika satu laporan tambahan bernilai 96, rata-rata keenam laporan adalah …
@@ -75,8 +75,8 @@ A. 81
 B. 82
 C. 83
 D. 84
-E. 85
-**Kunci: C.** Jumlah lima nilai = 400; ditambah 96 menjadi 496; rata-rata = 496/6 = 82,67, dibulatkan dua desimal menjadi 82,67. Tidak ada opsi yang tepat. **Butir ini perlu direvisi sebelum dipakai.**
+E. 82,67
+**Kunci: E.** Jumlah lima nilai = 400; ditambah 96 menjadi 496; rata-rata = 496/6 = 82,666..., atau 82,67 jika dibulatkan dua desimal.
 
 ## TKP — layanan, komunikasi, dan profesionalisme
 
@@ -239,7 +239,6 @@ E. Ambang analisis boleh diubah tanpa dokumentasi
 | **Total** | | **24** |
 
 ## Catatan reviewer
-1. TIU-27: kunci final C (Rp198 juta); hapus jejak koreksi editorial sebelum publikasi.
-2. TIU-28: tidak memiliki opsi jawaban yang tepat; wajib direvisi sebelum dipakai. Jawaban hitungannya 82,67.
+1. Periksa kembali seluruh hitungan dan konsistensi opsi sebelum publikasi.
 3. SKB harus disesuaikan dengan standar dan pengumuman instansi pada tahun seleksi.
 4. TKP adalah skoring latihan internal. Figural belum tersedia dan harus dibuat sebagai aset visual teruji.
