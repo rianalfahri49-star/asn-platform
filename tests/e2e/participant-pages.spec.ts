@@ -84,3 +84,13 @@ test("sitemap lists public participant routes and robots excludes private accoun
   expect(robots).toContain("Disallow: /masuk");
   expect(robots).toContain("https://suksescpns.vercel.app/sitemap.xml");
 });
+
+test("registration route opens signup mode and preserves a safe next destination", async ({ page }) => {
+  await page.goto("/daftar?next=%2Flatihan");
+  await expect(page).toHaveURL(/\/masuk\?mode=signup&next=%2Flatihan$/);
+  await expect(page.getByRole("heading", { name: "Buat akun belajar" })).toBeVisible();
+  await expect(page.getByLabel("Nama lengkap")).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Daftar sekarang" })).toBeVisible();
+});
