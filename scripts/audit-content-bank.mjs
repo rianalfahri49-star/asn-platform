@@ -20,7 +20,7 @@ function normalize(value) {
 
 for (const file of files) {
   const source = fs.readFileSync(path.join(contentDir, file), "utf8");
-  const headings = [...source.matchAll(/^###\s+(TWK|TIU|TKP|SKB)-(\d{2,3})\b[^\n]*$/gm)];
+  const headings = [...source.matchAll(/^#{2,3}\s+(TWK|TIU|TKP|SKB)-(\d{2,3})\b[^\n]*$/gm)];
   for (let index = 0; index < headings.length; index += 1) {
     const heading = headings[index];
     const start = heading.index + heading[0].length;
