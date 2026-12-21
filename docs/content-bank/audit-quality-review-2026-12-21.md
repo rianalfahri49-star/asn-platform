@@ -118,3 +118,27 @@ Pemindaian kemiripan teks menemukan:
 2. Pembahasan TWK dan SKB yang berulang wajib ditulis ulang secara spesifik terhadap konsep/kasus tiap soal sebelum publikasi.
 3. Jalankan pemeriksaan duplikasi dengan parser yang memahami seluruh variasi format heading, lalu lakukan review kemiripan semantik secara terpisah.
 4. Jangan mengubah status bank menjadi siap publikasi hanya berdasarkan hasil pemeriksaan statis ini.
+
+
+## 9. Pemindaian ulang lengkap 800 stem dan pola distraktor
+
+Parser diperbaiki agar mengenali variasi heading pada seluruh 13 dokumen. Hasil pemindaian ulang:
+
+- **800 record berhasil diparsing**.
+- Seluruh rentang TWK-01–200, TIU-01–200, TKP-01–200, dan SKB-01–200 ditemukan.
+- Tidak ditemukan ID ganda.
+- Tidak ditemukan stem yang identik secara persis setelah normalisasi spasi dan kapitalisasi.
+- Hasil exact-match tersebut tidak menggantikan pemeriksaan kemiripan semantik.
+
+Temuan tambahan yang berdampak pada mutu:
+
+1. Pada **152 soal TWK-49–200**, lima kalimat opsi yang sama dipakai berulang dengan urutan huruf yang dirotasi. Ini membuat distraktor mudah dikenali setelah peserta melihat beberapa soal dan mengurangi variasi pengukuran.
+2. Pada pengayaan SKB, beberapa pola distraktor yang sama berulang dalam kelompok soal berbeda. Contohnya pola “mengikuti permintaan auditi”, “menyimpulkan tanpa verifikasi tambahan”, dan “mengubah simpulan agar sesuai harapan pimpinan”.
+3. Temuan ini bukan sekadar masalah pembahasan. Repetisi opsi dapat menurunkan kualitas bank soal dan memungkinkan peserta menebak berdasarkan pola, bukan kompetensi.
+
+### Keputusan editorial yang diperbarui
+
+- TWK-49–200 perlu revisi opsi A–E, bukan hanya revisi pembahasan.
+- SKB-85–200 perlu revisi distraktor dan pembahasan per butir.
+- TIU dan TKP tetap membutuhkan review substansi dan psikometrik meskipun tidak ditemukan stem identik.
+- Status seluruh bank tetap **NO-GO untuk publikasi** sampai revisi dan review independen selesai.
