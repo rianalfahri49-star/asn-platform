@@ -1,0 +1,27 @@
+name: Autopilot Policy Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/sukses-cpns-codex-autopilot.yml"
+      - "tests/automation/test_autopilot_allowlist.py"
+      - ".github/workflows/autopilot-policy-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  allowlist-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - name: Run exact Autopilot validator regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -m unittest discover -s tests/automation -p 'test_autopilot_allowlist.py' -v
