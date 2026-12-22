@@ -24,7 +24,7 @@ Hasil perubahan akan menjadi Draft PR pada branch `codex/autopilot-<run-id>`. Pe
 Setelah workflow digabung ke `main`, jadwal mingguan berjalan setiap Senin pukul 01.00 WIB (cron Minggu 18.00 UTC). Setiap run dapat memakai kuota API. Jadwal tidak boleh diaktifkan sebelum run manual tervalidasi dan budget ditetapkan.
 
 ## Isolasi keamanan
-- Job Codex hanya memiliki `contents: read`, sandbox `workspace-write`, dan `drop-sudo`.
+- Job Codex hanya memiliki `contents: read`, permission profile `:workspace`, dan `drop-sudo`.
 - Job pembuat PR terpisah memiliki `contents: write` dan `pull-requests: write`, tetapi tidak menerima OpenAI API key.
 - Codex tidak diberi izin merge, deploy, mengubah Supabase remote, atau memodifikasi kontrak database/auth bersama.
 - Target ref dikunci ke `main`; tidak ada input branch bebas.
