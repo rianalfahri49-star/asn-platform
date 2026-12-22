@@ -213,7 +213,7 @@ jobs:
               rb"sb_secret_[A-Za-z0-9_-]{20,}",
               rb"AKIA[0-9A-Z]{16}",
               rb"xox[baprs]-[A-Za-z0-9-]{20,}",
-              rb"eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}",
+              rb"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
           )
           if any(re.search(pattern, patch_bytes) for pattern in secret_patterns):
               problems.append("patch appears to contain credential or private-key material")
@@ -357,7 +357,7 @@ jobs:
               rb"sb_secret_[A-Za-z0-9_-]{20,}",
               rb"AKIA[0-9A-Z]{16}",
               rb"xox[baprs]-[A-Za-z0-9-]{20,}",
-              rb"eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}",
+              rb"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
           )
           if any(re.search(pattern, patch_bytes) for pattern in secret_patterns):
               problems.append("patch appears to contain credential or private-key material")
