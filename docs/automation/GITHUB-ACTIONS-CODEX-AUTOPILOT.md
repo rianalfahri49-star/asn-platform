@@ -29,7 +29,8 @@ Setelah workflow digabung ke `main`, jadwal mingguan berjalan setiap Senin pukul
 - Codex tidak diberi izin merge, deploy, mengubah Supabase remote, atau memodifikasi kontrak database/auth bersama.
 - Target ref dikunci ke `main`; tidak ada input branch bebas.
 - Input tugas dipindahkan melalui environment variable yang di-quote, dibatasi panjangnya, dan ditempatkan sebagai data tidak tepercaya di prompt-file. Tidak disisipkan langsung ke instruksi YAML.
-- Checkout, upload-artifact, dan download-artifact dipatok ke commit SHA; Codex action masih memakai major tag `@v1` dan harus dipatok ke SHA rilis terverifikasi sebelum aktivasi.
+- Checkout, upload-artifact, download-artifact, dan Codex Action dipatok ke full commit SHA yang diverifikasi pada repositori upstream; Codex Action menggunakan rilis `v1.15`.
+- Codex CLI dan Responses API proxy dipatok ke versi `0.179.0` agar instalasi tidak berubah diam-diam antar-run. Perbarui versi hanya melalui PR setelah pemeriksaan release notes dan uji regresi.
 - Semua hasil berupa Draft PR; review manusia/Master dan CI tetap wajib.
 - Prompt tidak boleh dianggap sebagai pengganti audit keamanan atau acceptance test.
 
