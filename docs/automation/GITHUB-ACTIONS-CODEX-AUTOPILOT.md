@@ -6,7 +6,7 @@ Workflow `.github/workflows/sukses-cpns-codex-autopilot.yml` menjalankan satu tu
 ## Prasyarat aktivasi
 1. PR #11 telah ditinjau dan digabung ke `main` pada 22 Desember 2026.
 2. Pastikan GitHub Actions aktif untuk repository.
-3. Pemilik repository perlu menambahkan repository Actions secret bernama `OPENAI_API_KEY` melalui:
+3. Pemilik repository perlu menambahkan repository Actions secret bernama `OPENAI_API_KEY` melalui. Workflow sekarang memiliki preflight yang memeriksa keberadaan secret tanpa menampilkan nilainya dan berhenti dengan pesan yang jelas bila belum ada:
    **Settings → Secrets and variables → Actions → New repository secret**.
 4. Jangan menaruh API key di file, issue, commit, atau chat. Jangan memakai API key Production/Supabase.
 5. OpenAI API billing terpisah dari langganan ChatGPT; tetapkan budget/usage limit di platform API sebelum menjalankan workflow.
@@ -53,3 +53,8 @@ GitHub Actions dapat menjalankan agent dan mengusulkan perubahan, tetapi tidak m
 - Regression test allowlist: 10/10 lulus di PR dan sesudah merge ke `main`.
 - Workflow Codex tetap manual-only. Belum ada end-to-end Codex run dan belum ada bukti secret `OPENAI_API_KEY` sudah dikonfigurasi. Aktivasi penggunaan menunggu pemilik repository mengonfigurasi secret dan budget API melalui pengaturan resmi GitHub/OpenAI.
 - Tidak ada perubahan Supabase, Production, atau deployment aplikasi dalam integrasi ini.
+
+
+## Preflight dan governance
+- Job `preflight` memeriksa bahwa `OPENAI_API_KEY` tersedia sebelum job Codex dimulai. Nilai secret tidak dicetak atau dikirim ke artifact; jika kosong, workflow berhenti dengan petunjuk konfigurasi.
+- Prompt Codex membaca Master Skill dan Master Team Charter yang sudah berada di `main`, selain `AGENTS.md`. Dokumen governance yang tidak ada tetap dicatat sebagai tidak tersedia; tidak boleh diada-adakan.
