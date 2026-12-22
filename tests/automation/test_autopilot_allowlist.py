@@ -116,6 +116,29 @@ class AutopilotAllowlistTests(unittest.TestCase):
             0,
         )
 
+    def test_secret_like_token_is_rejected(self) -> None:
+        token = b"sk-" + b"proj-" + (b"A" * 32)
+        self.assertNotEqual(
+            self.run_validator("website-user", {"app/latihan/config.ts": b"const apiKey = '" + token + b"';"}),
+            0,
+        )
+
+    def test_private_key_material_is_rejected(self) -> None:
+        header = b"-----BEGIN " + b"PRIVATE KEY-----"
+        self.assertNotEqual(
+            self.run_validator("website-user", {"app/latihan/config.ts": header}),
+            0,
+        )
+
+    def test_nested_agent_and_protected_docs_are_rejected(self) -> None:
+        for path in ("app/latihan/AGENTS.md", "docs/project-governance/policy.md",
+                     "docs/automation/guide.md", ".github/workflows/extra.yml"):
+            with self.subTest(path=path):
+                self.assertNotEqual(
+                    self.run_validator("docs-and-tests", {path: b"blocked\\n"}),
+                    0,
+                )
+
     def test_more_than_sixty_files_is_rejected(self) -> None:
         files = {f"app/latihan/page-{index}.tsx": b"x\n" for index in range(61)}
         self.assertNotEqual(self.run_validator("website-user", files), 0)
