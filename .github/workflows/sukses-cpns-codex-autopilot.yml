@@ -135,7 +135,7 @@ jobs:
           git add -A
           git diff --cached --binary HEAD > codex.patch
           python3 - <<'PY'
-          import os, subprocess, sys
+          import os, subprocess
           workstream = os.environ["WORKSTREAM"]
           raw = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"])
           paths = [p.decode("utf-8", "surrogateescape") for p in raw.split(bytes([0])) if p]
@@ -189,11 +189,8 @@ jobs:
           if os.path.getsize("codex.patch") > 5 * 1024 * 1024:
               problems.append("patch exceeds 5 MiB")
           if problems:
-              with open("/tmp/codex-final-message.md", "a", encoding="utf-8") as report:
-                  report.write(chr(10) + "BLOCKED: patch validation failed; no Draft PR was published." + chr(10))
-                  report.write(chr(10).join(f"- {p}" for p in problems))
-                  report.write(chr(10))
-              open("codex.patch", "w").close()
+              print("BLOCKED: patch validation failed:", *problems, sep="\\n- ")
+              raise SystemExit(1)
           PY
           cp /tmp/codex-final-message.md codex-final-message.md
           if [ -s codex.patch ]; then
@@ -259,7 +256,7 @@ jobs:
           fi
           git apply --index --whitespace=error codex.patch
           python3 - <<'PY'
-          import os, subprocess, sys
+          import os, subprocess
           workstream = os.environ["WORKSTREAM"]
           raw = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"])
           paths = [p.decode("utf-8", "surrogateescape") for p in raw.split(bytes([0])) if p]
@@ -268,7 +265,7 @@ jobs:
               problems.append("patch changes more than 60 files")
 
           def allowed(path):
-              if not path or path.startswith("/") or "\\\\" in path or ".." in path.split("/"):
+              if not path or path.startswith("/") or chr(92) in path or ".." in path.split("/"):
                   return False
               parts = path.split("/")
               if any(part in (".git", ".github") for part in parts):
@@ -287,9 +284,9 @@ jobs:
               if workstream == "apk-user":
                   return path.startswith("android-app/")
               if workstream == "apk-admin":
-                  return path.startswith("apk-admin/") or path.startswith("android-admin/")
+                  return False
               if workstream == "content-bank":
-                  return path.startswith("content-bank/") or path.startswith("question-bank/")
+                  return path.startswith("content-bank/")
               if workstream == "docs-and-tests":
                   return (path == "README.md" or path.startswith("docs/") or
                           path.startswith("tests/") or "/__tests__/" in path or
@@ -313,11 +310,8 @@ jobs:
           if os.path.getsize("codex.patch") > 5 * 1024 * 1024:
               problems.append("patch exceeds 5 MiB")
           if problems:
-              with open("/tmp/codex-publisher-report.md", "a", encoding="utf-8") as report:
-                  report.write(chr(10) + "BLOCKED: patch validation failed; no Draft PR was published." + chr(10))
-                  report.write(chr(10).join(f"- {p}" for p in problems))
-                  report.write(chr(10))
-              raise SystemExit("Patch failed workstream allowlist validation")
+              print("BLOCKED: patch validation failed:", *problems, sep="\\n- ")
+              raise SystemExit(1)
           PY
           branch="codex/autopilot-$RUN_ID"
           git switch -c "$branch"
