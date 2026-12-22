@@ -35,6 +35,13 @@ class CopilotFreeWorkflowTests(unittest.TestCase):
         self.assertNotIn("--yolo", self.source)
         self.assertIn("--allow-tool='read,write,", self.source)
 
+    def test_zero_cost_billing_guard_blocks_ai_by_default(self):
+        self.assertIn("billing_guard:", self.source)
+        self.assertIn("needs: billing_guard", self.source)
+        self.assertIn("COPILOT_ZERO_COST_CONFIRMED", self.source)
+        self.assertIn("ACTIONS_ZERO_COST_CONFIRMED", self.source)
+        self.assertIn('!= "true"', self.source)
+
     def test_ai_job_cannot_publish_or_deploy(self):
         self.assertIn("copilot-requests: write", self.source)
         self.assertIn("open_draft_pr:", self.source)
