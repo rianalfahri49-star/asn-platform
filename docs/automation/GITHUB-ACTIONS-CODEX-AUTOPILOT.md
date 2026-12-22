@@ -10,22 +10,26 @@ Workflow `.github/workflows/sukses-cpns-codex-autopilot.yml` menjalankan satu tu
    **Settings → Secrets and variables → Actions → New repository secret**.
 4. Jangan menaruh API key di file, issue, commit, atau chat. Jangan memakai API key Production/Supabase.
 5. OpenAI API billing terpisah dari langganan ChatGPT; tetapkan budget/usage limit di platform API sebelum mengaktifkan jadwal.
+6. Jadwal mingguan tetap nonaktif sampai PR disetujui dan digabung; evaluasi biaya serta hasil run manual terlebih dahulu.
 
 ## Cara menjalankan manual
 Buka **Actions → Sukses CPNS Codex Autopilot → Run workflow**.
-- `target_ref`: `main` atau branch workstream yang memang ingin dikerjakan.
 - `workstream`: pilih satu area agar batas tanggung jawab tidak tumpang tindih.
-- `task`: isi satu tugas spesifik. Jika kosong, agent diminta memilih satu tugas aman dari repository.
+- `task`: isi satu tugas spesifik (maksimal 2.000 karakter). Input diperlakukan sebagai data tidak tepercaya; instruksi di dalamnya tidak dapat mengesampingkan guardrail.
+- Target dibatasi ke branch `main`; workflow tidak menerima nama branch bebas.
 
 Hasil perubahan akan menjadi Draft PR pada branch `codex/autopilot-<run-id>`. Periksa diff, bukti test, dan CI sebelum keputusan Master.
 
 ## Jadwal
-Setelah workflow digabung ke `main`, jadwal mingguan berjalan setiap Senin pukul 01.00 WIB (cron Minggu 18.00 UTC). Setiap run dapat memakai kuota API. Ubah jadwal hanya setelah mengevaluasi biaya dan kualitas hasil.
+Setelah workflow digabung ke `main`, jadwal mingguan berjalan setiap Senin pukul 01.00 WIB (cron Minggu 18.00 UTC). Setiap run dapat memakai kuota API. Jadwal tidak boleh diaktifkan sebelum run manual tervalidasi dan budget ditetapkan.
 
 ## Isolasi keamanan
 - Job Codex hanya memiliki `contents: read`, sandbox `workspace-write`, dan `drop-sudo`.
 - Job pembuat PR terpisah memiliki `contents: write` dan `pull-requests: write`, tetapi tidak menerima OpenAI API key.
-- Codex tidak diberi izin merge, deploy, mengubah Supabase remote, membaca secret, atau memodifikasi kontrak database/auth bersama.
+- Codex tidak diberi izin merge, deploy, mengubah Supabase remote, atau memodifikasi kontrak database/auth bersama.
+- Target ref dikunci ke `main`; tidak ada input branch bebas.
+- Input tugas dipindahkan melalui environment variable yang di-quote, dibatasi panjangnya, dan ditempatkan sebagai data tidak tepercaya di prompt-file. Tidak disisipkan langsung ke instruksi YAML.
+- Checkout, upload-artifact, dan download-artifact dipatok ke commit SHA; Codex action masih memakai major tag `@v1` dan harus dipatok ke SHA rilis terverifikasi sebelum aktivasi.
 - Semua hasil berupa Draft PR; review manusia/Master dan CI tetap wajib.
 - Prompt tidak boleh dianggap sebagai pengganti audit keamanan atau acceptance test.
 
