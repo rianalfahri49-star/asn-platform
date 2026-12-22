@@ -141,7 +141,7 @@ jobs:
           git add -A
           git diff --cached --binary HEAD > codex.patch
           python3 - <<'PY'
-          import os, subprocess
+          import os, re, subprocess
           workstream = os.environ["WORKSTREAM"]
           raw = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"])
           paths = [p.decode("utf-8", "surrogateescape") for p in raw.split(bytes([0])) if p]
@@ -199,11 +199,24 @@ jobs:
           for entry in raw_modes.split(bytes([0])):
               if entry.startswith(b":"):
                   fields = entry.decode("utf-8", "replace").split()
-                  if len(fields) >= 2 and (fields[0][1:] == "120000" or fields[1] == "120000"):
-                      problems.append("symlink changes are not allowed")
+                  if len(fields) >= 2 and (fields[0][1:] in ("120000", "160000") or fields[1] in ("120000", "160000")):
+                      problems.append("symlink and submodule changes are not allowed")
 
           if os.path.getsize("codex.patch") > 5 * 1024 * 1024:
               problems.append("patch exceeds 5 MiB")
+          patch_bytes = open("codex.patch", "rb").read()
+          secret_patterns = (
+              rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+              rb"sk-(?:proj-)?[A-Za-z0-9_-]{20,}",
+              rb"github_pat_[A-Za-z0-9_]{20,}",
+              rb"gh[pousr]_[A-Za-z0-9]{20,}",
+              rb"sb_secret_[A-Za-z0-9_-]{20,}",
+              rb"AKIA[0-9A-Z]{16}",
+              rb"xox[baprs]-[A-Za-z0-9-]{20,}",
+              rb"eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}",
+          )
+          if any(re.search(pattern, patch_bytes) for pattern in secret_patterns):
+              problems.append("patch appears to contain credential or private-key material")
           if problems:
               print("BLOCKED: patch validation failed:", *problems, sep=chr(10) + "- ")
               raise SystemExit(1)
@@ -272,7 +285,7 @@ jobs:
           fi
           git apply --index --whitespace=error codex.patch
           python3 - <<'PY'
-          import os, subprocess
+          import os, re, subprocess
           workstream = os.environ["WORKSTREAM"]
           raw = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"])
           paths = [p.decode("utf-8", "surrogateescape") for p in raw.split(bytes([0])) if p]
@@ -330,11 +343,24 @@ jobs:
           for entry in raw_modes.split(bytes([0])):
               if entry.startswith(b":"):
                   fields = entry.decode("utf-8", "replace").split()
-                  if len(fields) >= 2 and (fields[0][1:] == "120000" or fields[1] == "120000"):
-                      problems.append("symlink changes are not allowed")
+                  if len(fields) >= 2 and (fields[0][1:] in ("120000", "160000") or fields[1] in ("120000", "160000")):
+                      problems.append("symlink and submodule changes are not allowed")
 
           if os.path.getsize("codex.patch") > 5 * 1024 * 1024:
               problems.append("patch exceeds 5 MiB")
+          patch_bytes = open("codex.patch", "rb").read()
+          secret_patterns = (
+              rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+              rb"sk-(?:proj-)?[A-Za-z0-9_-]{20,}",
+              rb"github_pat_[A-Za-z0-9_]{20,}",
+              rb"gh[pousr]_[A-Za-z0-9]{20,}",
+              rb"sb_secret_[A-Za-z0-9_-]{20,}",
+              rb"AKIA[0-9A-Z]{16}",
+              rb"xox[baprs]-[A-Za-z0-9-]{20,}",
+              rb"eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}",
+          )
+          if any(re.search(pattern, patch_bytes) for pattern in secret_patterns):
+              problems.append("patch appears to contain credential or private-key material")
           if problems:
               print("BLOCKED: patch validation failed:", *problems, sep=chr(10) + "- ")
               raise SystemExit(1)
