@@ -9,10 +9,11 @@ on:
       - "tests/automation/test_copilot_free_workflow.py"
       - ".github/workflows/autopilot-policy-tests.yml"
   push:
-    branches: [main, automation/github-actions-codex-autopilot]
+    branches: [main, automation/github-actions-codex-autopilot, automation/copilot-free-parallel-pilot]
     paths:
       - ".github/workflows/sukses-cpns-codex-autopilot.yml"
       - "tests/automation/test_autopilot_allowlist.py"
+      - "tests/automation/test_copilot_free_workflow.py"
       - ".github/workflows/autopilot-policy-tests.yml"
   workflow_dispatch:
 
