@@ -144,7 +144,7 @@ jobs:
               problems.append("patch changes more than 60 files")
 
           def allowed(path):
-              if not path or path.startswith("/") or "\\\\" in path or ".." in path.split("/"):
+              if not path or path.startswith("/") or chr(92) in path or ".." in path.split("/"):
                   return False
               parts = path.split("/")
               if any(part in (".git", ".github") for part in parts):
@@ -163,9 +163,9 @@ jobs:
               if workstream == "apk-user":
                   return path.startswith("android-app/")
               if workstream == "apk-admin":
-                  return path.startswith("apk-admin/") or path.startswith("android-admin/")
+                  return False
               if workstream == "content-bank":
-                  return path.startswith("content-bank/") or path.startswith("question-bank/")
+                  return path.startswith("content-bank/")
               if workstream == "docs-and-tests":
                   return (path == "README.md" or path.startswith("docs/") or
                           path.startswith("tests/") or "/__tests__/" in path or
