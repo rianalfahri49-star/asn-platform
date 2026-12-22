@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/sukses-cpns-codex-autopilot.yml"
       - "tests/automation/test_autopilot_allowlist.py"
+      - "tests/automation/test_copilot_free_workflow.py"
       - ".github/workflows/autopilot-policy-tests.yml"
   push:
     branches: [main, automation/github-actions-codex-autopilot]
@@ -30,4 +31,4 @@ jobs:
         run: |
           set -euo pipefail
           python3 --version
-          python3 -m unittest discover -s tests/automation -p 'test_autopilot_allowlist.py' -v
+          python3 -m unittest discover -s tests/automation -p 'test_*.py' -v
