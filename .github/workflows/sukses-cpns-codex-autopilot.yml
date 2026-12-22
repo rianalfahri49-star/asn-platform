@@ -197,7 +197,7 @@ jobs:
           if os.path.getsize("codex.patch") > 5 * 1024 * 1024:
               problems.append("patch exceeds 5 MiB")
           if problems:
-              print("BLOCKED: patch validation failed:", *problems, sep="\\n- ")
+              print("BLOCKED: patch validation failed:", *problems, sep=chr(10) + "- ")
               raise SystemExit(1)
           PY
           cp /tmp/codex-final-message.md codex-final-message.md
@@ -289,27 +289,27 @@ jobs:
               if path.startswith("docs/project-governance/") or path.startswith("docs/automation/"):
                   return False
               if workstream == "website-user":
-                  return path == "app/page.tsx" or any(
+                  return (path in ("app/page.tsx", "app/daftar/page.tsx", "app/robots.ts", "app/sitemap.ts", "lib/exam-timer.mjs", "lib/exam-timer.d.mts", "tests/e2e/participant-pages.spec.ts", "tests/unit/exam-timer.test.mjs") or any(
                       path.startswith("app/" + area + "/")
                       for area in ("akun", "contoh-soal", "latihan", "materi", "paket", "peringkat",
                                    "simulasi", "masuk", "lupa-password", "reset-password",
                                    "kebijakan-privasi", "syarat-ketentuan")
-                  )
+                  ))
               if workstream == "website-admin":
-                  return path.startswith("app/admin/")
+                  return path.startswith("app/admin/") or path.startswith("tests/admin-web/")
               if workstream == "apk-user":
                   return path.startswith("android-app/")
               if workstream == "apk-admin":
-                  return False
+                  return path.startswith("apps/admin_mobile/")
               if workstream == "content-bank":
-                  return path.startswith("content-bank/")
+                  return path.startswith("docs/content-bank/") or path == "scripts/audit-content-bank.mjs"
               if workstream == "docs-and-tests":
-                  return (path == "README.md" or path.startswith("docs/") or
+                  return (path == "README.md" or (path.startswith("docs/") and not path.startswith("docs/content-bank/")) or
                           path.startswith("tests/") or "/__tests__/" in path or
                           path.startswith("__tests__/") or path.endswith((".test.ts", ".test.tsx",
                           ".test.js", ".test.jsx", ".spec.ts", ".spec.tsx", ".spec.js", ".spec.jsx")))
               if workstream == "master":
-                  return path == "README.md" or path.startswith("docs/")
+                  return path == "README.md" or (path.startswith("docs/") and not path.startswith("docs/content-bank/"))
               return False
 
           for path in paths:
@@ -326,7 +326,7 @@ jobs:
           if os.path.getsize("codex.patch") > 5 * 1024 * 1024:
               problems.append("patch exceeds 5 MiB")
           if problems:
-              print("BLOCKED: patch validation failed:", *problems, sep="\\n- ")
+              print("BLOCKED: patch validation failed:", *problems, sep=chr(10) + "- ")
               raise SystemExit(1)
           PY
           branch="codex/autopilot-$RUN_ID"
