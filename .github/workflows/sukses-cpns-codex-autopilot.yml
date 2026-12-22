@@ -110,9 +110,11 @@ jobs:
         id: diff
         shell: bash
         run: |
+          cp codex-final-message.md /tmp/codex-final-message.md
           rm -f codex-final-message.md
           git add -A
           git diff --cached --binary HEAD > codex.patch
+          cp /tmp/codex-final-message.md codex-final-message.md
           if [ -s codex.patch ]; then
             echo "has_patch=true" >> "$GITHUB_OUTPUT"
           else
