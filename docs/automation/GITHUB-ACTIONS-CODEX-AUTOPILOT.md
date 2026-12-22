@@ -40,3 +40,8 @@ Hasil perubahan akan menjadi Draft PR pada branch `codex/autopilot-<run-id>`. Pe
 
 ## Batas kemampuan
 GitHub Actions dapat menjalankan agent dan mengusulkan perubahan, tetapi tidak menjamin setiap tugas selesai otomatis. Pekerjaan yang memerlukan akun uji, mailbox, akses SSO, secret, persetujuan perubahan backend, perangkat Android fisik, atau keputusan produk tetap akan dilaporkan sebagai blocker.
+
+
+## Regression CI workflow
+- `.github/workflows/autopilot-policy-tests.yml` menjalankan suite pada PR yang menyentuh validator/test, push ke branch Autopilot atau `main`, dan manual dispatch.
+- Suite tetap belum dijalankan pada branch PR saat ini; setelah merge, push ke `main` akan memicu eksekusi CI secara otomatis.
