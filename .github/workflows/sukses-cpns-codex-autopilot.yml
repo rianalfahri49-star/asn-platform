@@ -158,12 +158,15 @@ jobs:
               basename = parts[-1].lower()
               if basename == "agents.md" or basename == ".env" or basename.startswith(".env."):
                   return False
-              if basename.endswith((".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".mobileprovision", ".tfstate")):
+              if basename in ("id_rsa", "id_ed25519", "id_ecdsa", "key.properties", "local.properties",
+                              "google-services.json", "google-services.plist", "google-service-info.plist",
+                              ".npmrc") or basename.startswith(("credentials.", "secrets.", "service-account")):
                   return False
-              if basename in ("key.properties", "local.properties", "google-services.json", "google-services.plist",
-                              "google-service-info.plist", ".npmrc") or basename.startswith(("credentials.", "secrets.")):
+              if basename.endswith((".pem", ".key", ".p8", ".p12", ".pfx", ".jks", ".keystore",
+                                    ".mobileprovision", ".tfstate", ".secret", ".token", ".credentials")):
                   return False
-              if path.startswith("docs/project-governance/") or path.startswith("docs/automation/"):
+              lower_path = path.lower()
+              if lower_path.startswith("docs/project-governance/") or lower_path.startswith("docs/automation/"):
                   return False
               if workstream == "website-user":
                   return (path in ("app/page.tsx", "app/daftar/page.tsx", "app/robots.ts", "app/sitemap.ts", "lib/exam-timer.mjs", "lib/exam-timer.d.mts", "tests/e2e/participant-pages.spec.ts", "tests/unit/exam-timer.test.mjs") or any(
@@ -183,8 +186,7 @@ jobs:
               if workstream == "docs-and-tests":
                   return (path == "README.md" or (path.startswith("docs/") and not path.startswith("docs/content-bank/")) or
                           path.startswith("tests/") or "/__tests__/" in path or
-                          path.startswith("__tests__/") or path.endswith((".test.ts", ".test.tsx",
-                          ".test.js", ".test.jsx", ".spec.ts", ".spec.tsx", ".spec.js", ".spec.jsx")))
+                          path.startswith("__tests__/"))
               if workstream == "master":
                   return path == "README.md" or (path.startswith("docs/") and not path.startswith("docs/content-bank/"))
               return False
@@ -287,12 +289,15 @@ jobs:
               basename = parts[-1].lower()
               if basename == "agents.md" or basename == ".env" or basename.startswith(".env."):
                   return False
-              if basename.endswith((".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".mobileprovision", ".tfstate")):
+              if basename in ("id_rsa", "id_ed25519", "id_ecdsa", "key.properties", "local.properties",
+                              "google-services.json", "google-services.plist", "google-service-info.plist",
+                              ".npmrc") or basename.startswith(("credentials.", "secrets.", "service-account")):
                   return False
-              if basename in ("key.properties", "local.properties", "google-services.json", "google-services.plist",
-                              "google-service-info.plist", ".npmrc") or basename.startswith(("credentials.", "secrets.")):
+              if basename.endswith((".pem", ".key", ".p8", ".p12", ".pfx", ".jks", ".keystore",
+                                    ".mobileprovision", ".tfstate", ".secret", ".token", ".credentials")):
                   return False
-              if path.startswith("docs/project-governance/") or path.startswith("docs/automation/"):
+              lower_path = path.lower()
+              if lower_path.startswith("docs/project-governance/") or lower_path.startswith("docs/automation/"):
                   return False
               if workstream == "website-user":
                   return (path in ("app/page.tsx", "app/daftar/page.tsx", "app/robots.ts", "app/sitemap.ts", "lib/exam-timer.mjs", "lib/exam-timer.d.mts", "tests/e2e/participant-pages.spec.ts", "tests/unit/exam-timer.test.mjs") or any(
@@ -312,8 +317,7 @@ jobs:
               if workstream == "docs-and-tests":
                   return (path == "README.md" or (path.startswith("docs/") and not path.startswith("docs/content-bank/")) or
                           path.startswith("tests/") or "/__tests__/" in path or
-                          path.startswith("__tests__/") or path.endswith((".test.ts", ".test.tsx",
-                          ".test.js", ".test.jsx", ".spec.ts", ".spec.tsx", ".spec.js", ".spec.jsx")))
+                          path.startswith("__tests__/"))
               if workstream == "master":
                   return path == "README.md" or (path.startswith("docs/") and not path.startswith("docs/content-bank/"))
               return False
