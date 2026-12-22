@@ -44,6 +44,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+      copilot-requests: write
     outputs:
       has_patch: ${{ steps.diff.outputs.has_patch }}
       target_ref: ${{ steps.context.outputs.target_ref }}
@@ -78,7 +79,7 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s tests/automation -p 'test_autopilot_allowlist.py' -v
 
-      - name: Prepare isolated Codex prompt
+      - name: Prepare isolated Copilot prompt
         shell: bash
         env:
           INPUT_TASK: ${{ github.event.inputs.task }}
@@ -89,7 +90,7 @@ jobs:
             echo "Task input exceeds 2,000 characters" >&2
             exit 1
           fi
-          cat > .codex-autopilot-prompt.md <<'PROMPT'
+          cat > .copilot-autopilot-prompt.md <<'PROMPT'
           You are an implementation agent for the Sukses CPNS project.
           Inspect repository state first. Read each governance file only if it exists:
           AGENTS.md, docs/project-governance/MASTER-SKILL-SUKSES-CPNS.md,
@@ -125,7 +126,7 @@ jobs:
             printf '\nUNTRUSTED TASK DATA START\n'
             printf '%s\n' "${INPUT_TASK:-Choose one highest-priority, self-contained task that is safe under all rules above.}"
             printf '\nUNTRUSTED TASK DATA END\n'
-          } >> .codex-autopilot-prompt.md
+          } >> .copilot-autopilot-prompt.md
 
       - name: Install pinned GitHub Copilot CLI
         shell: bash
@@ -141,7 +142,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          copilot -p "$(cat .codex-autopilot-prompt.md)" -s --no-auto-update \
+          copilot -p "$(cat .copilot-autopilot-prompt.md)" -s --no-auto-update \
             --allow-tool='read,write,shell(git status),shell(git diff),shell(npm ci),shell(npm test),shell(npm run lint),shell(npm run typecheck),shell(npm run build),shell(npx playwright test),shell(python3 -m unittest:*),shell(flutter pub get),shell(flutter analyze),shell(flutter test)' \
             | tee codex-final-message.md
           delimiter="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
@@ -159,7 +160,7 @@ jobs:
         run: |
           set -euo pipefail
           cp codex-final-message.md /tmp/codex-final-message.md
-          rm -f .codex-autopilot-prompt.md codex-final-message.md
+          rm -f .copilot-autopilot-prompt.md codex-final-message.md
           git add -A
           git diff --cached --binary HEAD > codex.patch
           python3 - <<'PY'
