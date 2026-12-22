@@ -147,9 +147,17 @@ jobs:
               if not path or path.startswith("/") or chr(92) in path or ".." in path.split("/"):
                   return False
               parts = path.split("/")
-              if any(part in (".git", ".github") for part in parts):
+              if any(part.lower() in (".git", ".github") for part in parts):
                   return False
-              if path == "AGENTS.md" or path.startswith("docs/project-governance/") or path.startswith("docs/automation/"):
+              basename = parts[-1].lower()
+              if basename == "agents.md" or basename == ".env" or basename.startswith(".env."):
+                  return False
+              if basename.endswith((".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".mobileprovision", ".tfstate")):
+                  return False
+              if basename in ("key.properties", "local.properties", "google-services.json", "google-services.plist",
+                              "google-service-info.plist", ".npmrc") or basename.startswith(("credentials.", "secrets.")):
+                  return False
+              if path.startswith("docs/project-governance/") or path.startswith("docs/automation/"):
                   return False
               if workstream == "website-user":
                   return (path in ("app/page.tsx", "app/daftar/page.tsx", "app/robots.ts", "app/sitemap.ts", "lib/exam-timer.mjs", "lib/exam-timer.d.mts", "tests/e2e/participant-pages.spec.ts", "tests/unit/exam-timer.test.mjs") or any(
@@ -268,9 +276,17 @@ jobs:
               if not path or path.startswith("/") or chr(92) in path or ".." in path.split("/"):
                   return False
               parts = path.split("/")
-              if any(part in (".git", ".github") for part in parts):
+              if any(part.lower() in (".git", ".github") for part in parts):
                   return False
-              if path == "AGENTS.md" or path.startswith("docs/project-governance/") or path.startswith("docs/automation/"):
+              basename = parts[-1].lower()
+              if basename == "agents.md" or basename == ".env" or basename.startswith(".env."):
+                  return False
+              if basename.endswith((".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".mobileprovision", ".tfstate")):
+                  return False
+              if basename in ("key.properties", "local.properties", "google-services.json", "google-services.plist",
+                              "google-service-info.plist", ".npmrc") or basename.startswith(("credentials.", "secrets.")):
+                  return False
+              if path.startswith("docs/project-governance/") or path.startswith("docs/automation/"):
                   return False
               if workstream == "website-user":
                   return path == "app/page.tsx" or any(
