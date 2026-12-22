@@ -31,7 +31,9 @@ Setelah workflow digabung ke `main`, jadwal mingguan berjalan setiap Senin pukul
 - Input tugas dipindahkan melalui environment variable yang di-quote, dibatasi panjangnya, dan ditempatkan sebagai data tidak tepercaya di prompt-file. Tidak disisipkan langsung ke instruksi YAML.
 - Checkout, upload-artifact, download-artifact, dan Codex Action dipatok ke full commit SHA yang diverifikasi pada repositori upstream; Codex Action menggunakan rilis `v1.15`.
 - Codex CLI dan Responses API proxy dipatok ke versi `0.179.0` agar instalasi tidak berubah diam-diam antar-run. Perbarui versi hanya melalui PR setelah pemeriksaan release notes dan uji regresi.
+- Patch yang menyentuh `.github/**`, `AGENTS.md`, atau `docs/project-governance/**` otomatis ditolak dari publikasi PR; perubahan kebijakan dan workflow memerlukan jalur review terpisah.
 - Semua hasil berupa Draft PR; review manusia/Master dan CI tetap wajib.
+- Sebelum aktivasi, audit seluruh workflow CI yang berjalan pada event `pull_request` untuk memastikan tidak ada secret sensitif yang tersedia bagi kode hasil agent. Draft PR dari branch dalam repository tetap dapat memicu CI; jangan menganggap status Draft sebagai isolasi secret.
 - Prompt tidak boleh dianggap sebagai pengganti audit keamanan atau acceptance test.
 
 ## Batas kemampuan
