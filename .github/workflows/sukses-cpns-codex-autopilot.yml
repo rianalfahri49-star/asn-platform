@@ -128,6 +128,11 @@ jobs:
           rm -f .codex-autopilot-prompt.md codex-final-message.md
           git add -A
           git diff --cached --binary HEAD > codex.patch
+          changed_files="$(git diff --cached --name-only)"
+          if printf '%s\\n' "$changed_files" | grep -Eq '(^|/)\\.github/|^AGENTS\\.md$|^docs/project-governance/'; then
+            printf '\\nBLOCKED: generated patch touches protected workflow or governance files; no Draft PR was published.\\n' >> /tmp/codex-final-message.md
+            : > codex.patch
+          fi
           cp /tmp/codex-final-message.md codex-final-message.md
           if [ -s codex.patch ]; then
             echo "has_patch=true" >> "$GITHUB_OUTPUT"
