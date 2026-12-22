@@ -9,8 +9,7 @@ Workflow `.github/workflows/sukses-cpns-codex-autopilot.yml` menjalankan satu tu
 3. Tambahkan repository Actions secret bernama `OPENAI_API_KEY` melalui:
    **Settings → Secrets and variables → Actions → New repository secret**.
 4. Jangan menaruh API key di file, issue, commit, atau chat. Jangan memakai API key Production/Supabase.
-5. OpenAI API billing terpisah dari langganan ChatGPT; tetapkan budget/usage limit di platform API sebelum mengaktifkan jadwal.
-6. Jadwal mingguan tetap nonaktif sampai PR disetujui dan digabung; evaluasi biaya serta hasil run manual terlebih dahulu.
+5. OpenAI API billing terpisah dari langganan ChatGPT; tetapkan budget/usage limit di platform API sebelum menjalankan workflow.
 
 ## Cara menjalankan manual
 Buka **Actions → Sukses CPNS Codex Autopilot → Run workflow**.
@@ -21,7 +20,7 @@ Buka **Actions → Sukses CPNS Codex Autopilot → Run workflow**.
 Hasil perubahan akan menjadi Draft PR pada branch `codex/autopilot-<run-id>`. Periksa diff, bukti test, dan CI sebelum keputusan Master.
 
 ## Jadwal
-Setelah workflow digabung ke `main`, jadwal mingguan berjalan setiap Senin pukul 01.00 WIB (cron Minggu 18.00 UTC). Setiap run dapat memakai kuota API. Jadwal tidak boleh diaktifkan sebelum run manual tervalidasi dan budget ditetapkan.
+**Tidak ada jadwal otomatis pada versi ini.** Workflow hanya dapat dijalankan secara manual melalui `workflow_dispatch`. Jadwal terjadwal memerlukan perubahan terpisah, pengujian manual yang berhasil, batas biaya API, dan persetujuan eksplisit Master.
 
 ## Isolasi keamanan
 - Job Codex hanya memiliki `contents: read`, permission profile `:workspace`, dan `drop-sudo`.
@@ -31,9 +30,10 @@ Setelah workflow digabung ke `main`, jadwal mingguan berjalan setiap Senin pukul
 - Input tugas dipindahkan melalui environment variable yang di-quote, dibatasi panjangnya, dan ditempatkan sebagai data tidak tepercaya di prompt-file. Tidak disisipkan langsung ke instruksi YAML.
 - Checkout, upload-artifact, download-artifact, dan Codex Action dipatok ke full commit SHA yang diverifikasi pada repositori upstream; Codex Action menggunakan rilis `v1.15`.
 - Codex CLI dan Responses API proxy dipatok ke versi `0.179.0` agar instalasi tidak berubah diam-diam antar-run. Perbarui versi hanya melalui PR setelah pemeriksaan release notes dan uji regresi.
-- Patch yang menyentuh `.github/**`, `AGENTS.md`, atau `docs/project-governance/**` otomatis ditolak dari publikasi PR; perubahan kebijakan dan workflow memerlukan jalur review terpisah.
+- Patch yang menyentuh `.github/**`, `AGENTS.md`, atau `docs/project-governance/**` otomatis ditolak. Jumlah file dibatasi 60, ukuran patch 5 MiB, path absolut/parent traversal, dan symlink ditolak.
+- Job publikasi mengulang validasi patch setelah menerapkan artifact, sebelum membuat branch dan push.
 - Semua hasil berupa Draft PR; review manusia/Master dan CI tetap wajib.
-- Sebelum aktivasi, audit seluruh workflow CI yang berjalan pada event `pull_request` untuk memastikan tidak ada secret sensitif yang tersedia bagi kode hasil agent. Draft PR dari branch dalam repository tetap dapat memicu CI; jangan menganggap status Draft sebagai isolasi secret.
+- Sebelum aktivasi, audit seluruh workflow CI yang berjalan pada event `pull_request` untuk memastikan tidak ada secret sensitif yang tersedia bagi kode hasil agent. Ini belum diverifikasi pada repository saat ini. Draft PR dari branch dalam repository tetap dapat memicu CI; jangan menganggap status Draft sebagai isolasi secret.
 - Prompt tidak boleh dianggap sebagai pengganti audit keamanan atau acceptance test.
 
 ## Batas kemampuan
