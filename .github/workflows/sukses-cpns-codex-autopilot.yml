@@ -63,6 +63,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Run Autopilot allowlist regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests/automation -p 'test_autopilot_allowlist.py' -v
+
       - name: Prepare isolated Codex prompt
         shell: bash
         env:
