@@ -38,7 +38,25 @@ permissions:
   contents: read
 
 jobs:
+  billing_guard:
+    name: Require explicit Rp0 billing attestations
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Block AI execution unless both budgets are confirmed zero
+        shell: bash
+        env:
+          COPILOT_ZERO_COST_CONFIRMED: ${{ vars.COPILOT_ZERO_COST_CONFIRMED }}
+          ACTIONS_ZERO_COST_CONFIRMED: ${{ vars.ACTIONS_ZERO_COST_CONFIRMED }}
+        run: |
+          set -euo pipefail
+          if [ "${COPILOT_ZERO_COST_CONFIRMED:-}" != "true" ] || [ "${ACTIONS_ZERO_COST_CONFIRMED:-}" != "true" ]; then
+            echo "BLOCKED: set repository variables COPILOT_ZERO_COST_CONFIRMED=true and ACTIONS_ZERO_COST_CONFIRMED=true only after verifying both additional-usage budgets are USD 0."
+            exit 1
+          fi
+
   generate_patch:
+    needs: billing_guard
     name: Copilot Free — implement one safe task
     runs-on: ubuntu-latest
     timeout-minutes: 45
