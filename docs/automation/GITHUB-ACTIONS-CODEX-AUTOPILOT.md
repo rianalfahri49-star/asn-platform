@@ -17,6 +17,20 @@ Referensi resmi:
 - Individual AI Credits and overage: https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing
 - GitHub Actions billing: https://docs.github.com/en/billing/concepts/product-billing/github-actions
 
+## Gate biaya wajib sebelum menjalankan AI
+Workflow gagal tertutup (fail-closed) kecuali dua repository variables berikut tersedia dengan nilai persis `true`:
+- `COPILOT_ZERO_COST_CONFIRMED=true`
+- `ACTIONS_ZERO_COST_CONFIRMED=true`
+
+Jangan mengatur variabel ini sebelum memeriksa GitHub Settings → Billing and licensing → Budgets and alerts:
+1. Additional usage budget Copilot AI Credits untuk akun pemilik harus US$0.
+2. Budget tambahan GitHub Actions harus US$0 / hard limit, sehingga penggunaan di atas kuota tidak ditagihkan.
+3. Pastikan tidak ada upgrade otomatis atau metode lain yang mengizinkan overage.
+4. Setelah verifikasi, buka Settings → Secrets and variables → Actions → Variables dan buat dua variabel di atas.
+5. Jika tidak yakin, jangan buat variabel; workflow akan tetap diblokir.
+
+Variabel tersebut adalah attestasi pemilik, bukan pembacaan billing otomatis. Workflow tidak dapat memverifikasi billing setting akun secara langsung. Copilot CLI di repository personal menggunakan jatah Copilot pemilik; saat kuota AI credits habis, tidak boleh mengaktifkan additional usage. Lihat dokumentasi billing resmi di https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing.
+
 ## Cara kerja dua slot paralel
 Buka Actions → Sukses CPNS Copilot Free Parallel Pilot → Run workflow.
 - Pilih workstream dan satu task spesifik.
