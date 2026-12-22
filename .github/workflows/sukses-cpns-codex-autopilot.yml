@@ -1,4 +1,4 @@
-name: Sukses CPNS Codex Autopilot
+name: Sukses CPNS Copilot Free Parallel Pilot
 
 on:
   workflow_dispatch:
@@ -20,37 +20,26 @@ on:
         description: "Satu tugas spesifik (maksimal 2.000 karakter)"
         required: false
         type: string
+      slot:
+        description: "Slot paralel; gunakan slot berbeda untuk dua tugas bersamaan"
+        required: true
+        default: "slot-1"
+        type: choice
+        options:
+          - slot-1
+          - slot-2
 
+# Two independent slots; same-slot runs queue, different slots can run in parallel.
 concurrency:
-  group: sukses-cpns-codex-autopilot-main
+  group: sukses-cpns-copilot-${{ github.event.inputs.slot }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  preflight:
-    name: Verify required API secret is configured
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      contents: read
-    steps:
-      - name: Check required secret presence without exposing its value
-        shell: bash
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${OPENAI_API_KEY:-}" ]]; then
-            echo "::error title=Missing API secret::Configure repository Actions secret OPENAI_API_KEY. Never paste it into chat or commit it."
-            exit 1
-          fi
-          echo "Required API secret is configured."
-
   generate_patch:
-    name: Analyze and implement one safe task
-    needs: preflight
+    name: Copilot Free — implement one safe task
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -59,7 +48,7 @@ jobs:
       has_patch: ${{ steps.diff.outputs.has_patch }}
       target_ref: ${{ steps.context.outputs.target_ref }}
       workstream: ${{ steps.context.outputs.workstream }}
-      final_message: ${{ steps.codex.outputs.final-message }}
+      final_message: ${{ steps.copilot.outputs.final_message }}
     steps:
       - name: Resolve and validate run context
         id: context
@@ -138,16 +127,29 @@ jobs:
             printf '\nUNTRUSTED TASK DATA END\n'
           } >> .codex-autopilot-prompt.md
 
-      - name: Run Codex
-        id: codex
-        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1.15
-        with:
-          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          permission-profile: ":workspace"
-          codex-version: "0.179.0"
-          safety-strategy: drop-sudo
-          prompt-file: .codex-autopilot-prompt.md
-          output-file: codex-final-message.md
+      - name: Install pinned GitHub Copilot CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global @github/copilot@1.0.48
+          copilot --version
+
+      - name: Run Copilot CLI with least-privilege tools
+        id: copilot
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          copilot -p "$(cat .codex-autopilot-prompt.md)" -s --no-auto-update \
+            --allow-tool='read,write,shell(git status),shell(git diff),shell(npm ci),shell(npm test),shell(npm run lint),shell(npm run typecheck),shell(npm run build),shell(npx playwright test),shell(python3 -m unittest:*),shell(flutter pub get),shell(flutter analyze),shell(flutter test)' \
+            | tee codex-final-message.md
+          delimiter="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
+          {
+            echo "final_message<<$delimiter"
+            cat codex-final-message.md
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Capture patch
         id: diff
@@ -252,7 +254,7 @@ jobs:
         if: steps.diff.outputs.has_patch == 'true'
         uses: actions/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3 # v4.3.1
         with:
-          name: codex-autopilot-${{ github.run_id }}
+          name: copilot-free-pilot-${{ github.run_id }}
           path: |
             codex.patch
             codex-final-message.md
@@ -263,7 +265,7 @@ jobs:
         if: steps.diff.outputs.has_patch != 'true'
         uses: actions/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3 # v4.3.1
         with:
-          name: codex-autopilot-report-${{ github.run_id }}
+          name: copilot-free-pilot-report-${{ github.run_id }}
           path: codex-final-message.md
           if-no-files-found: warn
           retention-days: 7
@@ -287,7 +289,7 @@ jobs:
       - name: Download generated patch
         uses: actions/download-artifact@c850b930e6ba138125429b7e5c93fc707a7f8427 # v4.1.4
         with:
-          name: codex-autopilot-${{ github.run_id }}
+          name: copilot-free-pilot-${{ github.run_id }}
 
       - name: Apply patch and create isolated branch
         id: publish
@@ -385,15 +387,15 @@ jobs:
               print("BLOCKED: patch validation failed:", *problems, sep=chr(10) + "- ")
               raise SystemExit(1)
           PY
-          branch="codex/autopilot-$RUN_ID"
+          branch="copilot/free-pilot-$RUN_ID"
           git switch -c "$branch"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(autopilot): propose $WORKSTREAM improvements"
+          git commit -m "chore(copilot): propose $WORKSTREAM improvements"
           git push origin "$branch"
 
           {
-            echo "## Sukses CPNS Codex Autopilot"
+            echo "## Sukses CPNS Copilot Free Parallel Pilot"
             echo
             echo "- Workstream: `$WORKSTREAM`"
             echo "- Target branch: `main`"
@@ -407,5 +409,5 @@ jobs:
           } > pr-body.md
 
           gh pr create --draft --base main --head "$branch" \
-            --title "chore(autopilot): propose $WORKSTREAM improvements" \
+            --title "chore(copilot): propose $WORKSTREAM improvements" \
             --body-file pr-body.md
