@@ -133,12 +133,12 @@ jobs:
           python3 - <<'PY'
           import os, subprocess, sys
           raw = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"])
-          paths = [p.decode("utf-8", "surrogateescape") for p in raw.split(b"\\0") if p]
+          paths = [p.decode("utf-8", "surrogateescape") for p in raw.split(bytes([0])) if p]
           problems = []
           if len(paths) > 60:
               problems.append("patch changes more than 60 files")
           for path in paths:
-              parts = path.replace("\\\\", "/").split("/")
+              parts = path.split("/")
               if path.startswith("/") or ".." in parts:
                   problems.append(f"unsafe path: {path!r}")
               if path == "AGENTS.md" or path.startswith(".github/") or path.startswith("docs/project-governance/"):
@@ -149,9 +149,9 @@ jobs:
               problems.append("patch exceeds 5 MiB")
           if problems:
               with open("/tmp/codex-final-message.md", "a", encoding="utf-8") as report:
-                  report.write("\\nBLOCKED: patch validation failed; no Draft PR was published.\\n")
-                  report.write("\\n".join(f"- {p}" for p in problems))
-                  report.write("\\n")
+                  report.write(chr(10) + "BLOCKED: patch validation failed; no Draft PR was published." + chr(10))
+                  report.write(chr(10).join(f"- {p}" for p in problems))
+                  report.write(chr(10))
               open("codex.patch", "w").close()
           PY
           cp /tmp/codex-final-message.md codex-final-message.md
@@ -212,7 +212,25 @@ jobs:
           FINAL_MESSAGE: ${{ needs.generate_patch.outputs.final_message }}
         run: |
           set -euo pipefail
-          git apply --index codex.patch
+          if [ ! -s codex.patch ] || [ "$(wc -c < codex.patch)" -gt 5242880 ]; then
+            echo "Invalid or oversized patch artifact" >&2
+            exit 1
+          fi
+          git apply --index --whitespace=error codex.patch
+          python3 - <<'PY'
+          import os, subprocess, sys
+          raw = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"])
+          paths = [p.decode("utf-8", "surrogateescape") for p in raw.split(bytes([0])) if p]
+          if not paths or len(paths) > 60:
+              raise SystemExit("Patch file count is invalid")
+          for path in paths:
+              if path.startswith("/") or ".." in path.split("/"):
+                  raise SystemExit(f"Unsafe patch path: {path!r}")
+              if path == "AGENTS.md" or path.startswith(".github/") or path.startswith("docs/project-governance/"):
+                  raise SystemExit(f"Protected path in patch: {path!r}")
+              if os.path.islink(path):
+                  raise SystemExit(f"Symlink changes are not allowed: {path!r}")
+          PY
           branch="codex/autopilot-$RUN_ID"
           git switch -c "$branch"
           git config user.name "github-actions[bot]"
