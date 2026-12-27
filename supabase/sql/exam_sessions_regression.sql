@@ -27,7 +27,7 @@ begin
   if position('for update' in lower(def))=0 or position('status=''submitted''' in lower(def))=0 then
     raise exception 'FAIL: submission is not serialized/idempotent';
   end if;
-  if position('least(clock_timestamp(),v_session.deadline_at)' in lower(def))=0 then
+  if position('least(pg_catalog.clock_timestamp(),v_session.deadline_at)' in lower(def))=0 then
     raise exception 'FAIL: duration is not derived from server deadline';
   end if;
 
