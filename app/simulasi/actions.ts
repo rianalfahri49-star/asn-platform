@@ -211,7 +211,7 @@ async function getAuthenticatedSupabase() {
 }
 
 export async function startExamSessionAction(questionIds: string[]): Promise<SessionActionResult<{
-  session_id: string; started_at: string; deadline_at: string; question_ids: string[];
+  session_id: string; started_at: string; deadline_at: string; question_ids: string[]; answers: RawExamAnswer[];
 }>> {
   try {
     if (!Array.isArray(questionIds) || questionIds.length < 1 || questionIds.length > 110 ||
@@ -224,7 +224,13 @@ export async function startExamSessionAction(questionIds: string[]): Promise<Ses
     if (error) return { success: false, error: "Sesi ujian gagal dimulai. Silakan coba kembali." };
     const row = Array.isArray(data) ? data[0] : data;
     if (!row?.session_id || !row?.deadline_at) return { success: false, error: "Server tidak mengembalikan sesi ujian." };
-    return { success: true, data: row };
+    const { data: activeData, error: activeError } = await supabase.rpc("get_active_exam_session");
+    if (activeError) return { success: false, error: "Sesi dibuat, tetapi snapshot jawaban belum dapat dibaca. Muat ulang halaman untuk memulihkannya." };
+    const activeRow = Array.isArray(activeData) ? activeData[0] : activeData;
+    const answers = activeRow?.session_id === row.session_id && Array.isArray(activeRow.answers)
+      ? activeRow.answers as RawExamAnswer[]
+      : [];
+    return { success: true, data: { ...row, answers } };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Sesi ujian gagal dimulai." };
   }
