@@ -305,6 +305,29 @@ export default function SimulasiPage() {
                   setError("");
                   const created = await startExamSessionAction(questions.map((item) => item.id));
                   if (!created.success) { setError(created.error); setStarting(false); return; }
+                  const currentById = new Map(questions.map((item) => [item.id, item]));
+                  let sessionQuestions = created.data.question_ids.map((id) => currentById.get(id)).filter((item): item is Question => Boolean(item));
+                  if (sessionQuestions.length !== created.data.question_ids.length) {
+                    const { data, error: sessionQuestionError } = await db!
+                      .from("questions")
+                      .select("id,category,topic,question,options")
+                      .in("id", created.data.question_ids);
+                    if (sessionQuestionError || !data) {
+                      setError("Sesi dibuat, tetapi daftar soalnya belum dapat dimuat. Muat ulang halaman untuk memulihkan sesi.");
+                      setStarting(false);
+                      return;
+                    }
+                    const fetchedById = new Map((data as Question[]).map((item) => [item.id, item]));
+                    sessionQuestions = created.data.question_ids.map((id) => fetchedById.get(id)).filter((item): item is Question => Boolean(item));
+                  }
+                  if (sessionQuestions.length !== created.data.question_ids.length) {
+                    setError("Daftar soal sesi tidak lengkap. Hubungi admin sebelum melanjutkan.");
+                    setStarting(false);
+                    return;
+                  }
+                  setQuestions(sessionQuestions);
+                  setAnswers({});
+                  setMarked([]);
                   setSessionId(created.data.session_id);
                   deadlineRef.current = Date.parse(created.data.deadline_at);
                   setRemaining(remainingSeconds(deadlineRef.current));
