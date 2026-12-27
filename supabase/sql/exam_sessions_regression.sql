@@ -46,7 +46,7 @@ begin
   begin
     perform * from public.start_exam_session(array[]::uuid[]);
     raise exception 'FAIL: unauthenticated start was accepted';
-  exception when insufficient_privilege then
+  exception when insufficient_privilege or sqlstate '28000' then
     raise notice 'PASS: anon cannot start CAT sessions';
   end;
 end
