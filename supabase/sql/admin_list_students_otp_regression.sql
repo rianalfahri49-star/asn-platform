@@ -1,9 +1,10 @@
--- Static regression assertions for the admin student-directory OTP gate.
+-- Regression assertions for the admin student-directory OTP gate.
 -- Run after the candidate migration in STAGING only.
 do $test$
 declare
   v_definition text;
   v_function regprocedure := 'public.admin_list_students(text,integer,integer)'::regprocedure;
+  v_rejected boolean := false;
 begin
   select pg_get_functiondef(v_function) into v_definition;
 
@@ -23,6 +24,17 @@ begin
     raise exception 'FAIL: anon role can execute the admin student-directory RPC';
   end if;
 
-  raise notice 'PASS: admin_list_students has an unconditional OTP-session guard and expected EXECUTE grants';
+  perform set_config('request.jwt.claims', '{"role":"authenticated","app_metadata":{"role":"admin"}}', true);
+  begin
+    perform * from public.admin_list_students('', 1, 0);
+  exception when insufficient_privilege then
+    v_rejected := true;
+  end;
+
+  if not v_rejected then
+    raise exception 'FAIL: admin claim without verified OTP session was accepted';
+  end if;
+
+  raise notice 'PASS: admin_list_students enforces OTP, expected grants, and rejects admin without OTP';
 end;
 $test$;
