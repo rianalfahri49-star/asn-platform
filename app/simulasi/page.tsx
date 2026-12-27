@@ -117,7 +117,8 @@ export default function SimulasiPage() {
     if (!isAuthenticated || !db || restoredSessionRef.current) return;
     restoredSessionRef.current = true;
     setCheckingSession(true);
-    void (async () => {\n      try {
+    void (async () => {
+      try {
       const active = await getActiveExamSessionAction();
       if (!active.success || !active.data) return;
       const snapshot = active.data;
@@ -148,7 +149,11 @@ export default function SimulasiPage() {
       deadlineRef.current = Date.parse(snapshot.deadline_at);
       setRemaining(remainingSeconds(deadlineRef.current));
       setStarted(true);
-      setError("");\n      } finally {\n        setCheckingSession(false);\n      }\n    })();
+      setError("");
+      } finally {
+        setCheckingSession(false);
+      }
+    })();
   }, [db, isAuthenticated]);
 
   const answeredCount = questions.filter((item) => Boolean(answers[item.id])).length;
