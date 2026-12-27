@@ -16,7 +16,7 @@ begin
   if position('q.option_scores' in v_definition) = 0 then
     raise exception 'FAIL: TKP option weights are not used';
   end if;
-  if position('q.category = ''TKP''' in v_definition) = 0 then
+  if position('q.category=''TKP''' in v_definition) = 0 then
     raise exception 'FAIL: category-specific scoring is missing';
   end if;
   if position('jsonb_array_elements' in v_definition) = 0 then
