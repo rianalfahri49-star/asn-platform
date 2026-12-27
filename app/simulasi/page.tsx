@@ -336,9 +336,15 @@ export default function SimulasiPage() {
                     setStarting(false);
                     return;
                   }
+                  const savedAnswers: Record<string, string> = {};
+                  const savedMarked: string[] = [];
+                  for (const answer of created.data.answers || []) {
+                    if (answer.answer) savedAnswers[answer.question_id] = answer.answer;
+                    if (answer.is_marked) savedMarked.push(answer.question_id);
+                  }
                   setQuestions(sessionQuestions);
-                  setAnswers({});
-                  setMarked([]);
+                  setAnswers(savedAnswers);
+                  setMarked(savedMarked);
                   setSessionId(created.data.session_id);
                   deadlineRef.current = Date.parse(created.data.deadline_at);
                   setRemaining(remainingSeconds(deadlineRef.current));
