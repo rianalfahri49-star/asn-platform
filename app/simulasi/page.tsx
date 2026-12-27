@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowLeft, CheckCircle2, Clock3, Flag, LoaderCircle, RotateCcw } from "lucide-react";
-import { getExamReviewAction, submitExamAction, type ExamReviewItem, type RawExamAnswer } from "./actions";
-import { claimAutoSubmit, claimSubmission, durationFromDeadline, remainingSeconds } from "../../lib/exam-timer.mjs";
+import { getActiveExamSessionAction, getExamReviewAction, saveExamSessionAction, startExamSessionAction, submitExamSessionAction, type ExamReviewItem, type RawExamAnswer } from "./actions";
+import { claimAutoSubmit, claimSubmission, remainingSeconds } from "../../lib/exam-timer.mjs";
 
 type Question = {
   id: string;
@@ -64,6 +64,10 @@ export default function SimulasiPage() {
   const autoFinishTriggeredRef = useRef(false);
   const submissionInFlightRef = useRef(false);
   const [submissionUncertain, setSubmissionUncertain] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
+  const restoredSessionRef = useRef(false);
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const load = useCallback(async () => {
     if (!db) {
@@ -107,48 +111,89 @@ export default function SimulasiPage() {
     };
   }, [db]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !db || restoredSessionRef.current) return;
+    restoredSessionRef.current = true;
+    void (async () => {
+      const active = await getActiveExamSessionAction();
+      if (!active.success || !active.data) return;
+      const snapshot = active.data;
+      const { data, error: questionError } = await db
+        .from("questions")
+        .select("id,category,topic,question,options")
+        .in("id", snapshot.question_ids);
+      if (questionError || !data) {
+        setError("Sesi sebelumnya ditemukan, tetapi soal belum dapat dipulihkan. Hubungi admin.");
+        return;
+      }
+      const byId = new Map((data as Question[]).map((item) => [item.id, item]));
+      const ordered = snapshot.question_ids.map((id) => byId.get(id)).filter((item): item is Question => Boolean(item));
+      if (ordered.length !== snapshot.question_ids.length) {
+        setError("Sebagian soal sesi sebelumnya tidak tersedia. Hubungi admin sebelum memulai sesi baru.");
+        return;
+      }
+      const restoredAnswers: Record<string, string> = {};
+      const restoredMarked: string[] = [];
+      for (const answer of snapshot.answers || []) {
+        if (answer.answer) restoredAnswers[answer.question_id] = answer.answer;
+        if (answer.is_marked) restoredMarked.push(answer.question_id);
+      }
+      setQuestions(ordered);
+      setAnswers(restoredAnswers);
+      setMarked(restoredMarked);
+      setSessionId(snapshot.session_id);
+      deadlineRef.current = Date.parse(snapshot.deadline_at);
+      setRemaining(remainingSeconds(deadlineRef.current));
+      setStarted(true);
+      setError("");
+    })();
+  }, [db, isAuthenticated]);
+
   const answeredCount = questions.filter((item) => Boolean(answers[item.id])).length;
   const markedCount = marked.length;
   const unansweredCount = Math.max(0, questions.length - answeredCount);
   const current = questions[idx];
 
   const finish = useCallback(async () => {
-    if (submitting || done || !questions.length || !claimSubmission(submissionInFlightRef)) return;
+    if (submitting || done || !questions.length || !sessionId || !claimSubmission(submissionInFlightRef)) return;
     setSubmitting(true);
     setError("");
-
     const rawAnswers: RawExamAnswer[] = questions.map((item) => ({
       question_id: item.id,
       answer: answers[item.id] ?? null,
       is_marked: marked.includes(item.id),
     }));
 
-    const sessionLimit = Math.min(MAX_LIMIT, questions.length * SECONDS_PER_QUESTION);
-    const remainingAtSubmit = deadlineRef.current === null
-      ? remaining
-      : remainingSeconds(deadlineRef.current);
-    const elapsedSeconds = deadlineRef.current === null
-      ? Math.min(sessionLimit, Math.max(0, sessionLimit - remainingAtSubmit))
-      : durationFromDeadline(sessionLimit, deadlineRef.current);
-    const response = await submitExamAction(rawAnswers, elapsedSeconds);
-    if (!response.success) {
-      setError(response.error);
-      if (response.retryable) submissionInFlightRef.current = false;
-      else setSubmissionUncertain(true);
+    const saved = await saveExamSessionAction(sessionId, rawAnswers);
+    if (!saved.success && deadlineRef.current !== null && remainingSeconds(deadlineRef.current) > 0) {
+      setError(saved.error);
+      submissionInFlightRef.current = false;
       setSubmitting(false);
       return;
     }
 
-    const reviewResponse = await getExamReviewAction(response.result.attempt_id);
+    const response = await submitExamSessionAction(sessionId);
+    if (!response.success) {
+      setError(response.error);
+      submissionInFlightRef.current = false;
+      setSubmitting(false);
+      return;
+    }
+    const reviewResponse = await getExamReviewAction(response.data.attempt_id);
     if (reviewResponse.success) setReview(reviewResponse.items);
     else setError(reviewResponse.error);
-
-    setResult(response.result);
+    setResult({
+      attempt_id: response.data.attempt_id,
+      total_questions: response.data.total_questions,
+      correct_answers: response.data.correct_answers,
+      score: response.data.score,
+    });
     setDone(true);
     setStarted(false);
     setShowConfirmModal(false);
     setSubmitting(false);
-  }, [answers, done, marked, questions, remaining, submitting]);
+    setSubmissionUncertain(false);
+  }, [answers, done, marked, questions, sessionId, submitting]);
 
   useEffect(() => {
     if (!started || done || submitting || deadlineRef.current === null) return;
@@ -163,12 +208,33 @@ export default function SimulasiPage() {
   }, [started, done, submitting]);
 
   useEffect(() => {
+    if (!started || !sessionId || done || submitting) return;
+    const snapshot: RawExamAnswer[] = questions.map((item) => ({
+      question_id: item.id,
+      answer: answers[item.id] ?? null,
+      is_marked: marked.includes(item.id),
+    }));
+    const timeout = window.setTimeout(() => {
+      setSaveStatus("saving");
+      saveQueueRef.current = saveQueueRef.current
+        .then(async () => {
+          const saved = await saveExamSessionAction(sessionId, snapshot);
+          setSaveStatus(saved.success ? "saved" : "error");
+        })
+        .catch(() => setSaveStatus("error"));
+    }, 700);
+    return () => window.clearTimeout(timeout);
+  }, [answers, marked, questions, sessionId, started, done, submitting]);
+
+  useEffect(() => {
     const eligible = started && !done && !submitting && remaining <= 0 && deadlineRef.current !== null;
     if (claimAutoSubmit(autoFinishTriggeredRef, eligible)) void finish();
   }, [started, done, submitting, remaining, finish]);
 
   function reset() {
     deadlineRef.current = null;
+    setSessionId(null);
+    restoredSessionRef.current = false;
     autoFinishTriggeredRef.current = false;
     submissionInFlightRef.current = false;
     setSubmissionUncertain(false);
@@ -230,7 +296,21 @@ export default function SimulasiPage() {
             {!isAuthenticated && <p className="mt-4 text-sm text-amber-700">Masuk terlebih dahulu untuk memulai dan menyimpan hasil simulasi. <Link href="/masuk?next=/simulasi" className="font-bold underline">Masuk / daftar</Link></p>}
             <button
               disabled={!questions.length || loading || !isAuthenticated}
-              onClick={() => { autoFinishTriggeredRef.current = false; deadlineRef.current = Date.now() + remaining * 1000; setStarted(true); }}
+              onClick={() => {
+                void (async () => {
+                  setError("");
+                  const created = await startExamSessionAction(questions.map((item) => item.id));
+                  if (!created.success) { setError(created.error); return; }
+                  setSessionId(created.data.session_id);
+                  deadlineRef.current = Date.parse(created.data.deadline_at);
+                  setRemaining(remainingSeconds(deadlineRef.current));
+                  autoFinishTriggeredRef.current = false;
+                  submissionInFlightRef.current = false;
+                  setSubmissionUncertain(false);
+                  setSaveStatus("saved");
+                  setStarted(true);
+                })();
+              }}
               className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-40"
             >
               {loading && <LoaderCircle className="animate-spin" size={17} />}
@@ -262,7 +342,8 @@ export default function SimulasiPage() {
                   <Flag size={14} />{marked.includes(current.id) ? "Hapus tanda ragu" : "Tandai ragu-ragu"}
                 </button>
               </div>
-              <p className="mt-2 text-xs text-slate-500">Penanda ragu-ragu hanya berlaku selama sesi ini dan tidak disimpan ke riwayat setelah ujian dikumpulkan.</p>
+              <p className="mt-2 text-xs text-slate-500">Penanda ragu-ragu dan jawaban disimpan otomatis ke server.</p>
+              <p className="mt-1 text-xs font-semibold text-slate-500">{saveStatus === "saving" ? "Menyimpan jawaban..." : saveStatus === "saved" ? "Jawaban tersimpan" : "Penyimpanan terganggu — periksa koneksi."}</p>
 
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full rounded-full bg-blue-600" style={{ width: ((idx + 1) / questions.length * 100) + "%" }} />
