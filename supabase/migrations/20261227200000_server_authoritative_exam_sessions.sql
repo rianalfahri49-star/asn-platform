@@ -33,7 +33,7 @@ begin
   if p_question_ids is null or cardinality(p_question_ids)<1 or cardinality(p_question_ids)>110 then
     raise exception 'Invalid question list' using errcode='22023';
   end if;
-  if cardinality(p_question_ids)<>(select count(distinct x) from unnest(p_question_ids) x) then
+  if cardinality(p_question_ids)<>(select count(distinct qid) from unnest(p_question_ids) as q(qid)) then
     raise exception 'Duplicate question IDs' using errcode='22023';
   end if;
   select count(*) into v_count from public.questions q
@@ -67,8 +67,9 @@ begin
     select 1 from pg_catalog.jsonb_array_elements(p_answers) item(value)
     where pg_catalog.jsonb_typeof(item.value)<>'object'
        or pg_catalog.jsonb_typeof(item.value->'question_id')<>'string'
-       or pg_catalog.jsonb_typeof(item.value->'is_marked')<>'boolean'
-       or (pg_catalog.jsonb_typeof(item.value->'answer') not in ('string','null'))
+       or pg_catalog.jsonb_typeof(item.value->'is_marked') is distinct from 'boolean'
+       or (item.value ? 'answer') is not true
+       or (pg_catalog.jsonb_typeof(item.value->'answer') is distinct from 'string' and pg_catalog.jsonb_typeof(item.value->'answer') is distinct from 'null')
        or ((item.value->>'answer') is not null and (item.value->>'answer') not in ('A','B','C','D','E'))
   ) then raise exception 'Invalid answer format' using errcode='22023'; end if;
   if exists (
