@@ -134,7 +134,7 @@ export default function SimulasiPage() {
         setError("Sesi sebelumnya ditemukan, tetapi soal belum dapat dipulihkan. Hubungi admin.");
         return;
       }
-      const byId = new Map((data as Question[]).map((item) => [item.id, item]));
+      const byId = new Map<string, Question>((data as Question[]).map((item) => [item.id, item] as const));
       const ordered = snapshot.question_ids.map((id) => byId.get(id)).filter((item): item is Question => Boolean(item));
       if (ordered.length !== snapshot.question_ids.length) {
         setError("Sebagian soal sesi sebelumnya tidak tersedia. Hubungi admin sebelum memulai sesi baru.");
@@ -316,7 +316,7 @@ export default function SimulasiPage() {
                   setError("");
                   const created = await startExamSessionAction(questions.map((item) => item.id));
                   if (!created.success) { setError(created.error); setStarting(false); return; }
-                  const currentById = new Map(questions.map((item) => [item.id, item]));
+                  const currentById = new Map<string, Question>(questions.map((item) => [item.id, item] as const));
                   let sessionQuestions = created.data.question_ids.map((id) => currentById.get(id)).filter((item): item is Question => Boolean(item));
                   if (sessionQuestions.length !== created.data.question_ids.length) {
                     const { data, error: sessionQuestionError } = await db!
@@ -328,7 +328,7 @@ export default function SimulasiPage() {
                       setStarting(false);
                       return;
                     }
-                    const fetchedById = new Map((data as Question[]).map((item) => [item.id, item]));
+                    const fetchedById = new Map<string, Question>((data as Question[]).map((item) => [item.id, item] as const));
                     sessionQuestions = created.data.question_ids.map((id) => fetchedById.get(id)).filter((item): item is Question => Boolean(item));
                   }
                   if (sessionQuestions.length !== created.data.question_ids.length) {
