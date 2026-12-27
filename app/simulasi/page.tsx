@@ -69,6 +69,7 @@ export default function SimulasiPage() {
   const [starting, setStarting] = useState(false);
   const [checkingSession, setCheckingSession] = useState(false);
   const restoredSessionRef = useRef(false);
+  const sessionRestoredRef = useRef(false);
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const load = useCallback(async () => {
@@ -88,8 +89,10 @@ export default function SimulasiPage() {
     if (loadError) setError(loadError.message);
     else {
       const shuffled = shuffleQuestions((data || []) as Question[]);
-      setQuestions(shuffled);
-      setRemaining(Math.min(MAX_LIMIT, shuffled.length * SECONDS_PER_QUESTION));
+      if (!sessionRestoredRef.current) {
+        setQuestions(shuffled);
+        setRemaining(Math.min(MAX_LIMIT, shuffled.length * SECONDS_PER_QUESTION));
+      }
     }
     setLoading(false);
   }, [db]);
@@ -122,6 +125,7 @@ export default function SimulasiPage() {
       const active = await getActiveExamSessionAction();
       if (!active.success || !active.data) return;
       const snapshot = active.data;
+      sessionRestoredRef.current = true;
       const { data, error: questionError } = await db
         .from("questions")
         .select("id,category,topic,question,options")
@@ -243,6 +247,7 @@ export default function SimulasiPage() {
     deadlineRef.current = null;
     setSessionId(null);
     restoredSessionRef.current = false;
+    sessionRestoredRef.current = false;
     autoFinishTriggeredRef.current = false;
     submissionInFlightRef.current = false;
     setSubmissionUncertain(false);
