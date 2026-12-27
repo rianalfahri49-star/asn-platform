@@ -7,6 +7,8 @@ on:
       - "app/**"
       - "lib/**"
       - "tests/**"
+      - "supabase/migrations/**"
+      - "supabase/sql/**"
       - "package.json"
       - "playwright.config.ts"
       - "tsconfig.json"
