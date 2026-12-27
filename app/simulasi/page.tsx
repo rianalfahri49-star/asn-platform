@@ -67,6 +67,7 @@ export default function SimulasiPage() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
   const [starting, setStarting] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(false);
   const restoredSessionRef = useRef(false);
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -115,7 +116,8 @@ export default function SimulasiPage() {
   useEffect(() => {
     if (!isAuthenticated || !db || restoredSessionRef.current) return;
     restoredSessionRef.current = true;
-    void (async () => {
+    setCheckingSession(true);
+    void (async () => {\n      try {
       const active = await getActiveExamSessionAction();
       if (!active.success || !active.data) return;
       const snapshot = active.data;
@@ -146,8 +148,7 @@ export default function SimulasiPage() {
       deadlineRef.current = Date.parse(snapshot.deadline_at);
       setRemaining(remainingSeconds(deadlineRef.current));
       setStarted(true);
-      setError("");
-    })();
+      setError("");\n      } finally {\n        setCheckingSession(false);\n      }\n    })();
   }, [db, isAuthenticated]);
 
   const answeredCount = questions.filter((item) => Boolean(answers[item.id])).length;
@@ -297,7 +298,7 @@ export default function SimulasiPage() {
             {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
             {!isAuthenticated && <p className="mt-4 text-sm text-amber-700">Masuk terlebih dahulu untuk memulai dan menyimpan hasil simulasi. <Link href="/masuk?next=/simulasi" className="font-bold underline">Masuk / daftar</Link></p>}
             <button
-              disabled={!questions.length || loading || !isAuthenticated || starting}
+              disabled={!questions.length || loading || !isAuthenticated || starting || checkingSession}
               onClick={() => {
                 void (async () => {
                   if (starting) return;
