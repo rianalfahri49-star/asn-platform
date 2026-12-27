@@ -4,9 +4,13 @@ do $test$
 declare
   v_function regprocedure := 'public.submit_exam_attempt(text,text,jsonb,integer)'::regprocedure;
   v_definition text;
+  v_config text[];
 begin
-  select pg_get_functiondef(v_function) into v_definition;
-  if position('search_path TO ""' in v_definition) = 0 then
+  select pg_get_functiondef(v_function), p.proconfig
+    into v_definition, v_config
+  from pg_proc p where p.oid = v_function;
+
+  if not (COALESCE(v_config, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]) then
     raise exception 'FAIL: submit_exam_attempt must use an empty search_path';
   end if;
   if position('q.option_scores' in v_definition) = 0 then
