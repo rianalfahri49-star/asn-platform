@@ -8,6 +8,7 @@ declare
 begin
   if to_regclass('public.exam_sessions') is null then raise exception 'FAIL: exam_sessions table missing'; end if;
   if not (select relrowsecurity from pg_class where oid='public.exam_sessions'::regclass) then raise exception 'FAIL: RLS is disabled'; end if;
+  if to_regclass('public.exam_sessions_one_active_per_user_idx') is null then raise exception 'FAIL: one-active-session unique index missing'; end if;
 
   foreach fn in array array[
     'public.start_exam_session(uuid[])'::regprocedure,
@@ -22,6 +23,11 @@ begin
     if has_function_privilege('anon',fn,'EXECUTE') then raise exception 'FAIL: anon can execute %',fn; end if;
     if not has_function_privilege('authenticated',fn,'EXECUTE') then raise exception 'FAIL: authenticated cannot execute %',fn; end if;
   end loop;
+
+  select pg_get_functiondef('public.start_exam_session(uuid[])'::regprocedure) into def;
+  if position('pg_advisory_xact_lock' in lower(def))=0 or position('where user_id=v_user_id and status=''in_progress''' in lower(def))=0 then
+    raise exception 'FAIL: start retry does not reuse the active session';
+  end if;
 
   select pg_get_functiondef('public.submit_exam_session(uuid)'::regprocedure) into def;
   if position('for update' in lower(def))=0 or position('status=''submitted''' in lower(def))=0 then
