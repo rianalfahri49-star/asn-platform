@@ -66,6 +66,7 @@ export default function SimulasiPage() {
   const [submissionUncertain, setSubmissionUncertain] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
+  const [starting, setStarting] = useState(false);
   const restoredSessionRef = useRef(false);
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -164,6 +165,7 @@ export default function SimulasiPage() {
       is_marked: marked.includes(item.id),
     }));
 
+    await saveQueueRef.current;
     const saved = await saveExamSessionAction(sessionId, rawAnswers);
     if (!saved.success && deadlineRef.current !== null && remainingSeconds(deadlineRef.current) > 0) {
       setError(saved.error);
@@ -295,12 +297,14 @@ export default function SimulasiPage() {
             {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
             {!isAuthenticated && <p className="mt-4 text-sm text-amber-700">Masuk terlebih dahulu untuk memulai dan menyimpan hasil simulasi. <Link href="/masuk?next=/simulasi" className="font-bold underline">Masuk / daftar</Link></p>}
             <button
-              disabled={!questions.length || loading || !isAuthenticated}
+              disabled={!questions.length || loading || !isAuthenticated || starting}
               onClick={() => {
                 void (async () => {
+                  if (starting) return;
+                  setStarting(true);
                   setError("");
                   const created = await startExamSessionAction(questions.map((item) => item.id));
-                  if (!created.success) { setError(created.error); return; }
+                  if (!created.success) { setError(created.error); setStarting(false); return; }
                   setSessionId(created.data.session_id);
                   deadlineRef.current = Date.parse(created.data.deadline_at);
                   setRemaining(remainingSeconds(deadlineRef.current));
@@ -309,6 +313,7 @@ export default function SimulasiPage() {
                   setSubmissionUncertain(false);
                   setSaveStatus("saved");
                   setStarted(true);
+                  setStarting(false);
                 })();
               }}
               className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-40"
