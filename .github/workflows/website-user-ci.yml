@@ -1,6 +1,18 @@
 name: Website User CI
 
 on:
+  push:
+    branches: [fix/cat-100-minute-duration]
+    paths:
+      - "app/**"
+      - "lib/**"
+      - "tests/**"
+      - "supabase/migrations/**"
+      - "supabase/sql/**"
+      - "package.json"
+      - "playwright.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/website-user-ci.yml"
   pull_request:
     branches: [main, fix/website-user-timer-reliability]
     paths:
@@ -18,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: website-user-${{ github.event.pull_request.number }}
+  group: website-user-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -42,9 +54,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run e2e
