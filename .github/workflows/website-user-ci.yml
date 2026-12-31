@@ -2,7 +2,7 @@ name: Website User CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, fix/website-user-timer-reliability]
     paths:
       - "app/**"
       - "lib/**"
