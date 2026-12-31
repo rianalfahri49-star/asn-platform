@@ -163,8 +163,8 @@ export default function AdminAuthGate({ client, user, onUserChange, onVerified }
         ) : (
           <form onSubmit={verify} className="mt-5">
             <p className="text-sm leading-6 text-slate-500">Verifikasi dua langkah diperlukan. Masukkan kode 6 digit yang dikirim ke email akun administrator.</p>
-            <label className="mt-5 block text-sm font-semibold">Kode OTP</label>
-            <input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} className="mt-2 w-full rounded-xl border p-3 text-center text-2xl font-black tracking-[0.5em]" />
+            <label htmlFor="admin-otp-code" className="mt-5 block text-sm font-semibold">Kode OTP</label>
+            <input id="admin-otp-code" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} className="mt-2 w-full rounded-xl border p-3 text-center text-2xl font-black tracking-[0.5em]" />
             <button disabled={busy || code.length !== 6} className="mt-5 w-full rounded-xl bg-blue-600 p-3 font-bold text-white disabled:opacity-50">{busy ? "Memverifikasi..." : "Verifikasi OTP"}</button>
             <button type="button" disabled={busy} onClick={() => void resend()} className="mt-3 w-full rounded-xl border p-3 text-sm font-semibold disabled:opacity-50">Kirim ulang kode</button>
             <button type="button" disabled={busy} onClick={() => void backToLogin()} className="mt-3 w-full p-2 text-sm text-slate-500">Gunakan akun lain</button>
