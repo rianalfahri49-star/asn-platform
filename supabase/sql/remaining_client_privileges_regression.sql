@@ -1,4 +1,4 @@
--- Read-only regression for 20270101110800_harden_remaining_client_privileges.
+-- Read-only regression for 20270101111420_harden_remaining_client_privileges.
 -- Run on STAGING after the candidate migration; this script performs no DDL/DML.
 do $test$
 declare
