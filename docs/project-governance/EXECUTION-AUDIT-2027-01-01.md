@@ -375,7 +375,7 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - Created stacked Draft PR #20: https://github.com/rianalfahri49-star/asn-platform/pull/20
   - Branch: `fix/security-production-grant-followup`
   - Base: `feature/p1-security-hardening` (PR #8)
-  - Migration: `20270101110800_harden_remaining_client_privileges.sql`
+  - Migration: `20270101111420_harden_remaining_client_privileges.sql`
   - Regression: `supabase/sql/remaining_client_privileges_regression.sql`
   - Commits: `cca8146bd42a47d354ae4aa1b19840ffb079fa07`, `f2202cdf2cb577432bfc4b89e97441a3c8b62cdb`
 - Applied the idempotent grant-hardening migration to Staging only as `harden_remaining_client_privileges`; migration tool returned success. The new read-only regression then completed without SQL exception.
@@ -433,7 +433,7 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 ### Expanded Production security candidate — 1 Jan 2027
 
 - A broader read-only ACL comparison found additional Production gaps beyond the first follow-up: anon direct INSERT/UPDATE/DELETE on several application tables; authenticated direct writes on `exam_attempts`, `payment_orders`, `user_subscriptions`, and `user_study_activity`; and seven public SECURITY DEFINER functions with non-empty search_path.
-- Extended PR #20 with migration `20270101113000_harden_production_client_writes_and_definer_search_path.sql` and read-only regression `supabase/sql/production_client_write_privilege_regression.sql`.
+- Extended PR #20 with migration `20270101113010_harden_production_client_writes_and_definer_search_path.sql` and read-only regression `supabase/sql/production_client_write_privilege_regression.sql`.
 - Applied the candidate to Staging only; migration recorded as `20270101113010`. Regression completed without SQL exception.
 - Post-check: anon direct writes are false across all seven application tables; authenticated direct writes are false on attempts, payments, subscriptions, and study activity; intended profile self-service and Admin question/material CRUD remain. All public SECURITY DEFINER functions in Staging have `search_path=""`.
 - Production read-only post-check still shows the original direct-write grants and non-empty search paths; no Production changes.
@@ -443,7 +443,7 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 ### Admin OTP RLS and runtime negative test — 1 Jan 2027
 
 - Production read-only comparison confirmed six Admin RLS policies still checked only `app_metadata.role = admin`; Staging policies require `private.is_admin_email_otp_verified()`.
-- Added candidate migration `20270101114500_enforce_admin_otp_rls_policies.sql` and read-only regression `supabase/sql/admin_otp_rls_policy_regression.sql` to PR #20.
+- Added candidate migration `20270101113817_enforce_admin_otp_rls_policies.sql` and read-only regression `supabase/sql/admin_otp_rls_policy_regression.sql` to PR #20.
 - Applied to Staging only; migration recorded as `20270101113817`. Policy regression completed without SQL exception.
 - Runtime negative transaction as role `authenticated` with Admin app_metadata but no verified OTP row:
   - `private.is_admin_email_otp_verified()` returned false.
@@ -460,3 +460,11 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - PR #20 head: `42c38b1c752eee5f3fed05e5702ec3b533182297`; Staging migrations/regressions pass. Its automatic Admin Flutter CI run #53133102592 was still IN_PROGRESS at the last check; this branch-triggered build does not resume Android work.
 - PR #21 content quality gate remains expected FAILURE until repeated source content is rewritten.
 - PRs #4, #7, #8, #10, #15, #18, #19, #20, and #21 remain open Draft; no merge occurred.
+
+
+### Migration ledger alignment — 1 Jan 2027
+
+- Renamed PR #20 migration files to match the exact versions already recorded in Supabase Staging: `20270101111420`, `20270101113010`, and `20270101113817`.
+- Updated regression headers and PR #20 description. SQL bodies are unchanged from the already-applied and tested Staging migrations.
+- This avoids duplicate migration versions during future repository/remote ledger reconciliation. No new Staging or Production migration was run for the filename-only rename.
+- PR #20 remains Draft; latest head after rename is `f840207914ac5c287d5d0e2244691c10b8f332a5`.
