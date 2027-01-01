@@ -283,3 +283,18 @@ For PR #4 branch head `9a9557ef5b4c7dbba2498e1205255d40cc990e84`:
 ### Admin Preview smoke verification
 
 After the PR #4 migration filename alignment commit, Vercel deployment `dpl_DacRo6mAAyr1o2uMhf1Hyn6j1MEB` for branch head `9a9557ef5b4c7dbba2498e1205255d40cc990e84` was READY. Server-rendered Preview smoke checks returned HTTP 200 for `/admin/dashboard`, `/admin/pengguna`, `/admin/soal`, `/admin/materi`, `/admin/analitik`, and `/admin/transaksi`; each response included the Admin Console login surface and email field. This verifies route reachability and the unauthenticated login surface only, not live OTP or authenticated CRUD.
+
+
+## 13. Fresh CAT STAGING regression rerun
+
+The following existing SQL regression scripts from the Website User/CAT branches were re-run against STAGING project `dnlrktjcgkpowzbmntss` on 1 January 2027:
+
+| Script | Result | Evidence |
+|---|---|---|
+| `supabase/sql/exam_sessions_regression.sql` | PASS | Completed without SQL exception |
+| `supabase/sql/submit_exam_attempt_regression.sql` | PASS | Completed without SQL exception |
+| `supabase/sql/exam_sessions_100_minute_regression.sql` | PASS | Completed without SQL exception |
+
+The checks assert CAT session table/RLS/index presence, expected RPC grants and empty search paths, retry reuse of active sessions, serialized/idempotent submit guards, server deadline enforcement for autosave/submission, TKP option-score use, and the 6,000-second maximum duration.
+
+These are SQL definition/authorization regression checks. They do not prove authenticated participant A/B isolation, actual browser autosave/recovery, real retry behavior, or parallel submission against live synthetic participants. Those acceptance tests remain open. No Production data or schema changed.
