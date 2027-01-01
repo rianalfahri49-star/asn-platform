@@ -41,6 +41,45 @@ begin
   if position('v_now>=v_session.deadline_at' in lower(def))=0 then
     raise exception 'FAIL: autosave does not enforce server deadline';
   end if;
+  -- Participant isolation: every session/review RPC must bind reads and writes to auth.uid().
+  select pg_get_functiondef('public.get_active_exam_session()'::regprocedure) into def;
+  if position('s.user_id=v_user_id' in lower(def))=0 then
+    raise exception 'FAIL: get_active_exam_session does not filter by caller ownership';
+  end if;
+
+  select pg_get_functiondef('public.save_exam_session(uuid,jsonb)'::regprocedure) into def;
+  if position('where id=p_session_id and user_id=v_user_id' in lower(def))=0 then
+    raise exception 'FAIL: save_exam_session does not lock an owned session';
+  end if;
+
+  select pg_get_functiondef('public.submit_exam_session(uuid)'::regprocedure) into def;
+  if position('where id=p_session_id and user_id=v_user_id' in lower(def))=0 then
+    raise exception 'FAIL: submit_exam_session does not lock an owned session';
+  end if;
+
+  select pg_get_functiondef('public.get_exam_review(uuid)'::regprocedure) into def;
+  if position('where ea.id=p_attempt_id and ea.user_id=v_user_id' in lower(def))=0 then
+    raise exception 'FAIL: get_exam_review does not restrict review to attempt owner';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='exam_sessions'
+      and cmd='SELECT' and position('auth.uid()' in lower(coalesce(qual,'')))>0
+      and position('user_id' in lower(coalesce(qual,'')))>0
+  ) then
+    raise exception 'FAIL: exam_sessions own-row SELECT policy missing';
+  end if;
+
+  if exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='exam_sessions'
+      and cmd in ('INSERT','UPDATE','DELETE','ALL')
+      and ('authenticated'=any(roles) or 'public'=any(roles))
+  ) then
+    raise exception 'FAIL: direct client write policy exists on exam_sessions';
+  end if;
+
   raise notice 'PASS: CAT session schema, RLS, grants, server deadline, autosave and serialized submit';
 end
 $test$;
