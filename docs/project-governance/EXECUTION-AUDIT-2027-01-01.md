@@ -20,12 +20,13 @@
 
 - Repository is accessible; default branch is `main`.
 - Current `main` SHA observed: `d5644a4ce67794c2d0b8c6a7384c54b0a68ae462`.
-- Open PRs include #18, #15, #10, #8, #7, and #4; all are DRAFT and unmerged.
-- PR #7 Website User head: `b16c79e48249a9a67e775f2b2572c28bb3a2bbbe`; CI run #52118771976 completed successfully.
-- PR #18 CAT 100-minute limit head: `bafb424eda98aae2f6dc098bce24dc77700747fa`; CI run #52874335322 completed successfully. Both `quality` and `browser-e2e` jobs passed, including lint, typecheck, unit tests, build, and Playwright E2E.
+- Open PRs #4, #7, #8, #15, #18, and #19 are DRAFT and unmerged.
+- PR #7 Website User has new head `529d257a7d749e33723ee861c002ccdbcee83e9a` after a focused reliability fix; CI run #53128377828 completed SUCCESS.
+- Run #53128377828: `quality` and `browser-e2e` both SUCCESS. The quality job passed install, lint, typecheck, unit tests, and production build. The browser job passed dependency install, Playwright Chromium setup, build, and E2E.
+- PR #18 CAT 100-minute limit head: `bafb424eda98aae2f6dc098bce24dc77700747fa`; CI run #52874335322 completed successfully. Both `quality` and `browser-e2e` passed.
 - PR #4 Website Admin head: `8beb579804aa372ce4cf1c6677c1285b819fd04f`; CI run #52874818252 completed successfully, including lint, typecheck, build, and Admin route-guard Playwright checks.
-- PR #15 OTP RPC guard head: `85cc4bc72dbbbe8567cabf5b91914c367b98a20d`. The only workflow run returned for this exact commit is an older Admin Flutter workflow run #52117384061; it is not current evidence of PR #15 security validation. Existing PR comments record successful STAGING SQL regression for OTP guards, but live OTP/browser acceptance remains outstanding.
-- No PR was merged during this audit.
+- PR #15 OTP RPC guard head: `85cc4bc72dbbbe8567cabf5b91914c367b98a20d`. Its only workflow run returned for that exact commit was an Admin Flutter workflow; the run's APK build and artifact upload were skipped because staging client configuration was absent. This is not evidence of current Web/OTP E2E acceptance.
+- No PR was merged during this execution.
 
 ## 3. Website User — P0
 
@@ -33,8 +34,14 @@
 
 Implemented scope recorded in PR #7 includes participant registration/login/recovery, dashboard/profile, free learning and practice, CAT, result/review, history, and server-backed session operations.
 
-Verified:
-- PR #7 CI success on its current head.
+New change:
+- File: `app/home-auth-actions.tsx`
+- Commit: `529d257a7d749e33723ee861c002ccdbcee83e9a`
+- Fix: home-header logout now handles both returned Supabase errors and rejected network promises; it always releases the loading state in `finally`, prevents duplicate clicks while pending, and presents an accessible error message instead of leaving the control stuck or throwing an unhandled rejection.
+- Verification: CI run #53128377828 passed both quality and browser-e2e jobs; Vercel Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY for the same commit.
+- Preview HTTP smoke checks returned 200 for `/`, `/masuk`, and `/akun`. This is reachability/SSR evidence, not an authenticated interactive session test.
+
+Previously verified:
 - PR #18 CAT duration correction: STAGING migration and SQL regression recorded as PASS; hard cap is 6,000 seconds (100 minutes).
 - PR #18 CI success with both quality and browser-e2e jobs.
 
@@ -45,6 +52,7 @@ Not yet proven by acceptance evidence:
 4. Real signup, email confirmation, login, forgot-password, and reset-password journey.
 5. Interactive visual, keyboard, focus, responsive, and accessibility QA on the intended Preview.
 6. Preview environment variables verified to target STAGING.
+7. A targeted automated test for the new logout network-failure path; current CI passed general unit/E2E suites but does not specifically exercise a signed-in logout failure.
 
 **Release gate remains NO-GO.**
 
@@ -56,7 +64,9 @@ Verified:
 - PR #4 remains DRAFT/open/unmerged.
 - Admin Web CI run #52874818252 passed all jobs, including route-guard Playwright checks.
 - PR #15 contains candidate OTP gates for `admin_list_students` and `get_admin_questions`.
-- Existing STAGING SQL regression notes state that both RPCs require `private.is_admin_email_otp_verified()`, deny anon EXECUTE, retain authenticated EXECUTE, and reject an admin JWT without a verified OTP session.
+- Direct read-only STAGING catalog inspection confirms both RPC definitions call `private.is_admin_email_otp_verified()`, use empty `search_path`, and have no anon EXECUTE; authenticated EXECUTE is retained for guarded calls.
+- STAGING migration history includes OTP gate migrations `20261227150000_enforce_admin_list_students_otp` and `20261227170000_enforce_get_admin_questions_otp`.
+- The helper checks admin app_metadata role, validates a UUID `session_id` claim, and requires a matching unexpired row in `public.admin_verified_sessions`.
 
 Not yet proven:
 1. Live email OTP delivery and verification with configured staging sender/secrets.
@@ -72,14 +82,15 @@ Both Production project `xrkrzzfcyobrcauxtzaj` and Staging project `dnlrktjcgkpo
 
 Production observations:
 - No Edge Functions are listed.
-- Security Advisor still reports anon EXECUTE on SECURITY DEFINER `public.get_leaderboard()`. Prior review records it as an opt-in public leaderboard returning limited aggregate/display fields; retain as an explicit reviewed exception unless product/security review decides otherwise.
+- Security Advisor reports anon EXECUTE on SECURITY DEFINER `public.get_leaderboard()`. Prior review records it as an opt-in public leaderboard returning limited aggregate/display fields; retain as an explicit reviewed exception unless product/security review decides otherwise.
 - Security Advisor reports authenticated-executable SECURITY DEFINER functions including admin and exam RPCs. These require per-function authorization review, not blanket revocation.
 - Leaked-password protection is reported disabled.
-- Prior catalog audit identified broad table-level grants requiring an expected-grants matrix and RLS/column-access regression before any remediation.
+- A fresh read-only ACL catalog comparison shows materially broader table-level privileges in Production than Staging. Examples include anon DML/maintenance privileges on `exam_attempts`, `profiles`, `questions`, `user_subscriptions`, and other tables, and authenticated broad privileges on several of those tables. Staging has a narrower set, though some `MAINTAIN` privileges remain visible. RLS may still restrict rows, but table-level grants should be reconciled against an explicit expected-grants matrix and column-level access checks.
+- The ACL query was read-only. It did not alter grants, policies, data, or schema.
 
 Staging observations:
 - `admin-email-otp` Edge Function is ACTIVE v1, `verify_jwt=true`.
-- OTP RPC guards and CAT session functions are present in staging according to prior migration and SQL regression evidence.
+- OTP RPC guards and CAT session functions are present in staging according to migration history and SQL inspection.
 - Staging also reports SECURITY DEFINER callable-by-authenticated warnings. Review each RPC's internal authorization and expected client contract.
 
 **No Production DDL, GRANT/REVOKE, migration, Edge Function deployment, secret update, or auth configuration change was performed.** No mass revoke or policy deletion is recommended.
@@ -87,15 +98,15 @@ Staging observations:
 ## 6. Vercel
 
 - Project `suksescpns`, framework Next.js.
-- Latest deployment observed is READY and points to branch `feature/admin-console-integration`, commit `8beb579804aa372ce4cf1c6677c1285b819fd04f`.
-- A READY deployment also exists for CAT branch commit `bafb424eda98aae2f6dc098bce24dc77700747fa`.
-- Project SSO protection is enabled for all deployment URLs except custom domains. This is a likely reason direct interactive Preview QA is blocked unless an authorized preview access path is used.
+- Latest Website User Preview deployment for commit `529d257a7d749e33723ee861c002ccdbcee83e9a` is READY: `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax`.
+- Preview HTTP fetch returned 200 for `/`, `/masuk`, and `/akun`.
+- Project SSO protection is enabled for all deployment URLs except custom domains. The connected Vercel fetch path successfully reached the deployment for server-rendered smoke checks; this does not prove a signed-in browser session or interactive QA.
+- Environment variable values were not read. Preview-to-STAGING targeting remains unverified.
 - Deployment READY is not release acceptance. No production promotion or deployment mutation was performed.
-- Environment variable values were not read.
 
 ## 7. MAEOS Phase 1
 
-**Status: PARTIALLY VERIFIED; NOT OPERATIONALY COMPLETE.**
+**Status: PARTIALLY VERIFIED; NOT OPERATIONALLY COMPLETE.**
 
 Repository Master Skill and Master Coordination Plan exist and were read. Their governance rules support:
 - Master ownership of cross-workstream decisions.
@@ -133,18 +144,19 @@ Do not promote the draft bank to production or describe it as academically appro
 
 | No. | Work item | Priority | Status | Evidence / next gate |
 |---:|---|---|---|---|
-| 1 | Website User code quality and Playwright CI | P0 | PASS (CI only) | PR #7 run #52118771976 |
-| 2 | CAT 100-minute server cap | P0 | PASS (STAGING + CI) | PR #18; run #52874335322; SQL regression |
-| 3 | CAT real authenticated lifecycle and A/B isolation | P0 | PENDING | Synthetic accounts and authenticated E2E |
-| 4 | User auth email lifecycle | P0 | PENDING | Test mailbox E2E |
-| 5 | Website Admin route-guard CI | P0 | PASS (CI only) | PR #4 run #52874818252 |
-| 6 | Admin live OTP lifecycle and CRUD E2E | P0 | PENDING | Staging sender/secrets and browser evidence |
-| 7 | Production OTP protection | P0 | BLOCKED / approval required | Production OTP infrastructure absent; explicit rollout approval |
-| 8 | Supabase grants/RLS/SECURITY DEFINER review | P0/P1 | PARTIAL | Expected-grants matrix + per-RPC tests; no Production mutation |
-| 9 | Vercel Preview QA and environment target | P0 | PENDING | Authorized Preview access and STAGING env verification |
-| 10 | MAEOS foundation and operational E2E | P0 | BLOCKED / source missing | Upload foundation archive into Project |
-| 11 | Bank soal academic review | P1 | PARTIAL | PR #10 static audit; expert review outstanding |
-| 12 | Android | Deferred | PAUSED | Do not start until website release gates pass |
+| 1 | Website User code quality and Playwright CI | P0 | PASS (CI only) | PR #7 run #53128377828 |
+| 2 | Home-header logout error recovery | P1 | IMPLEMENTED + CI PASS | Commit `529d257a7d749e33723ee861c002ccdbcee83e9a`; targeted failure-path test still recommended |
+| 3 | CAT 100-minute server cap | P0 | PASS (STAGING + CI) | PR #18; run #52874335322; SQL regression |
+| 4 | CAT real authenticated lifecycle and A/B isolation | P0 | PENDING | Synthetic accounts and authenticated E2E |
+| 5 | User auth email lifecycle | P0 | PENDING | Test mailbox E2E |
+| 6 | Website Admin route-guard CI | P0 | PASS (CI only) | PR #4 run #52874818252 |
+| 7 | Admin live OTP lifecycle and CRUD E2E | P0 | PENDING | Staging sender/secrets and browser evidence |
+| 8 | Production OTP protection | P0 | BLOCKED / approval required | Production OTP infrastructure absent; explicit rollout approval |
+| 9 | Supabase grants/RLS/SECURITY DEFINER review | P0/P1 | PARTIAL | Fresh ACL comparison confirms Production is broader than Staging; expected-grants matrix and per-RPC tests needed |
+| 10 | Vercel Preview QA and environment target | P0 | PARTIAL | New Preview READY and HTTP 200; interactive QA and STAGING env target unverified |
+| 11 | MAEOS foundation and operational E2E | P0 | BLOCKED / source missing | Upload foundation archive into Project |
+| 12 | Bank soal academic review | P1 | PARTIAL | PR #10 static audit; expert review outstanding |
+| 13 | Android | Deferred | PAUSED | Do not start until website release gates pass |
 
 ## 10. Safety and cost
 
