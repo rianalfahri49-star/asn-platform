@@ -324,3 +324,20 @@ Two existing read-only SQL regression scripts from PR #8 were re-run against STA
 The checks confirm the staged candidate's expected least-privilege state: anon cannot SELECT participant attempts; client profile DELETE and question TRUNCATE are denied; payment-order SELECT is restricted to the explicit eight-column allowlist; required authenticated profile/question/attempt grants remain; and public/client default table/function privileges for the application migration owner are removed.
 
 A fresh Production ACL catalog comparison still shows materially broader table-level grants than STAGING. The staged regression results must not be treated as proof that Production is remediated. No Production GRANT/REVOKE was executed.
+
+
+## 16. Admin Preview backend isolation
+
+A Vercel environment audit found that PR #7 already had branch-scoped STAGING client variables, but PR #4 had no branch-scoped overrides and would inherit the project-wide Preview `NEXT_PUBLIC_SUPABASE_URL` pointing at Production.
+
+Corrective action (Preview only):
+- Added branch-scoped `NEXT_PUBLIC_SUPABASE_URL` for `feature/admin-console-integration` pointing to STAGING project `dnlrktjcgkpowzbmntss`.
+- Added the matching STAGING publishable anon key copied from the already configured PR #7 branch-scoped Preview variable. The key is public by design; it was not printed in this log or chat.
+- No service-role key, payment secret, or Production environment variable was read or changed.
+- Existing `MIDTRANS_SERVER_KEY` is not configured in the project env inventory; the payment webhook therefore returns 503 before using the service-role key. Payment remains disabled for the website MVP.
+
+A fresh Preview deployment was triggered for PR #4 branch head `9a9557ef5b4c7dbba2498e1205255d40cc990e84`:
+- Deployment ID: `dpl_EBVGQjpuokASSYeaxrPBxrg2uYbH`.
+- URL: `https://suksescpns-uxtqyaqbi-rokok-sin.vercel.app`.
+- Status at log update: BUILDING.
+- Verify final READY state and inspect client bundle/backend behavior before treating the Preview as isolated.
