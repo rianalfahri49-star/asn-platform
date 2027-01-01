@@ -468,3 +468,11 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - Updated regression headers and PR #20 description. SQL bodies are unchanged from the already-applied and tested Staging migrations.
 - This avoids duplicate migration versions during future repository/remote ledger reconciliation. No new Staging or Production migration was run for the filename-only rename.
 - PR #20 remains Draft; latest head after rename is `f840207914ac5c287d5d0e2244691c10b8f332a5`.
+
+### Production Security Advisor and final blockers
+
+- Fresh Production Security Advisor reports leaked-password protection disabled. This is an Auth configuration change and remains approval-gated.
+- Advisor flags anon EXECUTE on `get_leaderboard()`; this is the documented intentional public leaderboard endpoint and remains a reviewed exception. Authenticated SECURITY DEFINER warnings include guarded Admin RPCs, owner-filtered review, and the legacy scoring RPC; do not mass-revoke without contract review.
+- Production has no OTP challenge/session tables, no OTP helper, and no OTP RPCs. Six Admin RLS policies remain role-only. PR #20 prepares the RLS candidate; PR #15 prepares guarded RPC changes. No Production change.
+- MAEOS v0.1 archive is still absent from Project/Library and repository tree; Phase 1 cannot be declared fully operational.
+- Final release remains **NO-GO** pending authenticated User E2E, Admin live OTP/browser E2E, approved Production security rollout, bank editorial validation, and MAEOS source archive/pilot evidence.
