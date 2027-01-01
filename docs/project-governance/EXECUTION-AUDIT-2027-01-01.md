@@ -430,3 +430,12 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - These are static database assertions, not real authenticated participant transactions. Do not mark A/B isolation or end-to-end CAT lifecycle as proven.
 - The legacy `submit_exam_attempt` RPC remains used by the separate `/latihan` practice flow; do not revoke its authenticated EXECUTE privilege without first migrating that flow and reviewing its contract. CAT simulation uses the separate server-authoritative session RPC path.
 
+### Expanded Production security candidate — 1 Jan 2027
+
+- A broader read-only ACL comparison found additional Production gaps beyond the first follow-up: anon direct INSERT/UPDATE/DELETE on several application tables; authenticated direct writes on `exam_attempts`, `payment_orders`, `user_subscriptions`, and `user_study_activity`; and seven public SECURITY DEFINER functions with non-empty search_path.
+- Extended PR #20 with migration `20270101113000_harden_production_client_writes_and_definer_search_path.sql` and read-only regression `supabase/sql/production_client_write_privilege_regression.sql`.
+- Applied the candidate to Staging only; migration recorded as `20270101113010`. Regression completed without SQL exception.
+- Post-check: anon direct writes are false across all seven application tables; authenticated direct writes are false on attempts, payments, subscriptions, and study activity; intended profile self-service and Admin question/material CRUD remain. All public SECURITY DEFINER functions in Staging have `search_path=""`.
+- Production read-only post-check still shows the original direct-write grants and non-empty search paths; no Production changes.
+- Fixed malformed final dollar-quote terminator in PR #8's `supabase/sql/p1_security_hardening_review.sql` (commit `11245c6e617af050383f9933ad86694790845adb`). The full transaction-wrapped review script then completed without SQL exception on Staging and explicitly ROLLBACKs. Assertions cover grants, answer-key/payment visibility, search_path, and function EXECUTE boundaries.
+- PR #20 now has four files and remains DRAFT, stacked on PR #8. No Production migration or deployment.
