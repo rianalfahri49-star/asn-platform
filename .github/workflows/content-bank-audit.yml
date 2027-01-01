@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - content/skd-skb-auditor-bank-v1
+      - test/content-bank-repetition-gate
     paths:
       - "docs/content-bank/**"
       - "scripts/audit-content-bank.mjs"
