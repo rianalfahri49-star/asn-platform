@@ -310,3 +310,17 @@ A read-only catalog review of STAGING public functions and RLS policies was comp
 - Participant self-service policies remain separately scoped to `auth.uid()`; public free-content read policies remain limited to published, non-premium content.
 
 This is catalog/definition evidence, not live positive OTP verification. Two-session expiry race, real OTP delivery/replay, logout revocation, and full authenticated browser CRUD remain open.
+
+
+## 15. STAGING privilege-hardening regression rerun
+
+Two existing read-only SQL regression scripts from PR #8 were re-run against STAGING project `dnlrktjcgkpowzbmntss` on 1 January 2027:
+
+| Script | Result |
+|---|---|
+| `supabase/sql/production_privilege_remediation_regression.sql` | PASS |
+| `supabase/sql/public_default_privilege_hardening_regression.sql` | PASS |
+
+The checks confirm the staged candidate's expected least-privilege state: anon cannot SELECT participant attempts; client profile DELETE and question TRUNCATE are denied; payment-order SELECT is restricted to the explicit eight-column allowlist; required authenticated profile/question/attempt grants remain; and public/client default table/function privileges for the application migration owner are removed.
+
+A fresh Production ACL catalog comparison still shows materially broader table-level grants than STAGING. The staged regression results must not be treated as proof that Production is remediated. No Production GRANT/REVOKE was executed.
