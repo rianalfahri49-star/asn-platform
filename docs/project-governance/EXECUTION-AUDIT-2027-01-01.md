@@ -439,3 +439,24 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - Production read-only post-check still shows the original direct-write grants and non-empty search paths; no Production changes.
 - Fixed malformed final dollar-quote terminator in PR #8's `supabase/sql/p1_security_hardening_review.sql` (commit `11245c6e617af050383f9933ad86694790845adb`). The full transaction-wrapped review script then completed without SQL exception on Staging and explicitly ROLLBACKs. Assertions cover grants, answer-key/payment visibility, search_path, and function EXECUTE boundaries.
 - PR #20 now has four files and remains DRAFT, stacked on PR #8. No Production migration or deployment.
+
+### Admin OTP RLS and runtime negative test — 1 Jan 2027
+
+- Production read-only comparison confirmed six Admin RLS policies still checked only `app_metadata.role = admin`; Staging policies require `private.is_admin_email_otp_verified()`.
+- Added candidate migration `20270101114500_enforce_admin_otp_rls_policies.sql` and read-only regression `supabase/sql/admin_otp_rls_policy_regression.sql` to PR #20.
+- Applied to Staging only; migration recorded as `20270101113817`. Policy regression completed without SQL exception.
+- Runtime negative transaction as role `authenticated` with Admin app_metadata but no verified OTP row:
+  - `private.is_admin_email_otp_verified()` returned false.
+  - Reads of profiles, exam_attempts, payment_orders, and user_subscriptions returned zero rows.
+  - No-op UPDATEs on questions and learning_materials affected zero rows.
+  - Transaction explicitly ROLLBACKed.
+- Re-ran the full PR #8 `p1_security_hardening_review.sql` after the RLS candidate; all assertions passed and the script rolled back.
+- Production still has role-only Admin RLS policies. No Production changes. PR #20 now contains three candidate migrations and remains Draft; requires PR #4, #8, #15 review and explicit approval.
+
+### Latest branch/CI snapshot
+
+- PR #7 Website User head: `2e78ece70144a2bdbc6b801998ecc9972b1668f1`; latest CI #53132770557 SUCCESS. The branch includes the 100-minute UI copy/constant fix and participant-ownership SQL regression assertions.
+- PR #4 Admin head: `9a9557ef5b4c7dbba2498e1205255d40cc990e84`; Admin Web CI #53128769971 SUCCESS; Preview READY and points to Staging.
+- PR #20 head: `42c38b1c752eee5f3fed05e5702ec3b533182297`; Staging migrations/regressions pass. Its automatic Admin Flutter CI run #53133102592 was still IN_PROGRESS at the last check; this branch-triggered build does not resume Android work.
+- PR #21 content quality gate remains expected FAILURE until repeated source content is rewritten.
+- PRs #4, #7, #8, #10, #15, #18, #19, #20, and #21 remain open Draft; no merge occurred.
