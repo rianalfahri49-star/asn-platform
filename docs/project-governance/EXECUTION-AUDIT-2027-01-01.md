@@ -222,3 +222,52 @@ After the STAGING apply operation recorded remote version `20270101105645`, the 
 - Admin Web CI and Admin Flutter CI were triggered for this updated head; their final results must be checked before acceptance.
 
 This aligns the repository migration filename with the recorded STAGING version and avoids a future CLI run attempting to apply the original filename as a missing migration. It does not alter remote migration history. Production remains unchanged.
+
+
+## 12. Bank-soal database coverage check — Production and STAGING
+
+A read-only count/shape audit was run against both Supabase Production and STAGING.
+
+### Live database contents
+
+Both environments returned the same current counts:
+- TWK: 30
+- TIU: 35
+- TKP: 45
+- SKB Auditor Ahli Pertama: 0
+- **Total live questions: 110**
+
+For the 110 rows in each environment:
+- no blank question text;
+- no blank answer key;
+- no blank explanation;
+- every `options` value is a JSON array with exactly five entries;
+- every answer key is A–E;
+- all 110 are marked published.
+
+The live bank is therefore structurally clean for the sampled schema checks, but it is not the 800-item content set described by PR #10 and contains no SKB items. Do not conflate repository draft content with database-published content.
+
+### Repository draft bank
+
+- PR #10 branch: `content/skd-skb-auditor-bank-v1`.
+- Head: `bbdf1ab4a8c6a22eab48faa833ba9c20873ae46d`.
+- Existing Content Bank Audit run #50767400574 completed SUCCESS.
+- Its audit report records 800 structured items (200 each TWK, TIU, TKP, SKB), but also records quality issues:
+  - repeated TWK-49–200 option patterns;
+  - repeated generic explanations across TWK and SKB;
+  - repeated SKB distractor patterns;
+  - TKP uses two score representations requiring normalization;
+  - semantic duplication and academic correctness are not fully validated.
+- The CI success proves the static script passed structural assertions; it does not approve academic content.
+
+### Decision
+
+Keep the 800-item PR as a content draft. Do not import/publish it to either database until:
+1. TKP scoring is normalized to the approved existing contract;
+2. repeated TWK/SKB options and explanations are rewritten;
+3. answer keys are independently checked;
+4. SKB sources/regulations are checked for current validity;
+5. semantic similarity and expert review are complete;
+6. Master approves the import contract and release plan.
+
+No question data was inserted, updated, or deleted in either database.
