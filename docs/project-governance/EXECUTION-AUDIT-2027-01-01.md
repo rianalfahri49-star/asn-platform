@@ -413,3 +413,13 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - PR #20's automatic Admin Flutter workflow run #53130494577 COMPLETED / SUCCESS; this was a branch-triggered build only and does not reactivate Android work.
 - PR #7, #20, #21 remain Draft. No merge or Production rollout.
 
+### Preview QA and final verification — 1 Jan 2027
+
+- Latest Website User commit: `faf6683a6626aff17e8bf198235b5b8880bcc0c2`; Website User CI run #53131318178 COMPLETED / SUCCESS (`quality`, `browser-e2e`).
+- Vercel Preview deployment for that exact commit is READY: `suksescpns-315p6fkb5-rokok-sin.vercel.app`.
+- HTTP SSR smoke tests on User Preview `/`, `/simulasi`, and `/masuk`: all 200. The rendered `/simulasi` page contains “maksimal 100 menit” and no longer contains “maksimal 110 menit”.
+- Compiled User simulation client chunk contains Staging Supabase ref `dnlrktjcgkpowzbmntss`, not Production ref `xrkrzzfcyobrcauxtzaj`.
+- Vercel Preview for Admin PR #4 head `9a9557ef5b4c7dbba2498e1205255d40cc990e84` is READY. `/admin/dashboard` returns 200 and renders the unauthenticated Admin Console login form. Its compiled client chunk contains Staging ref, not Production ref.
+- These are SSR, HTTP, and public-client-environment checks only. They do not prove browser hydration, authenticated signup, live OTP, CRUD, or full CAT transactions.
+- MAEOS archive search was retried with an alternate query in current Project/Library scope; no result. The v0.1 source archive remains a blocker.
+
