@@ -298,3 +298,15 @@ The following existing SQL regression scripts from the Website User/CAT branches
 The checks assert CAT session table/RLS/index presence, expected RPC grants and empty search paths, retry reuse of active sessions, serialized/idempotent submit guards, server deadline enforcement for autosave/submission, TKP option-score use, and the 6,000-second maximum duration.
 
 These are SQL definition/authorization regression checks. They do not prove authenticated participant A/B isolation, actual browser autosave/recovery, real retry behavior, or parallel submission against live synthetic participants. Those acceptance tests remain open. No Production data or schema changed.
+
+
+## 14. STAGING Admin operation-guard inventory
+
+A read-only catalog review of STAGING public functions and RLS policies was completed after deploying Edge Function v2 and the atomic OTP migration.
+
+- Admin RPCs `admin_list_students` and `get_admin_questions` are SECURITY DEFINER, use empty `search_path`, deny anon EXECUTE, and call `private.is_admin_email_otp_verified()` internally.
+- OTP mutation RPCs `admin_create_email_otp_challenge`, `admin_increment_email_otp_attempt`, and `admin_consume_email_otp_challenge` deny anon and authenticated EXECUTE; only `service_role` can execute them.
+- RLS admin policies on `exam_attempts`, `learning_materials`, `payment_orders`, `profiles`, `questions`, and `user_subscriptions` require both `app_metadata.role = admin` and `private.is_admin_email_otp_verified()` for admin-only operations.
+- Participant self-service policies remain separately scoped to `auth.uid()`; public free-content read policies remain limited to published, non-premium content.
+
+This is catalog/definition evidence, not live positive OTP verification. Two-session expiry race, real OTP delivery/replay, logout revocation, and full authenticated browser CRUD remain open.
