@@ -211,3 +211,14 @@ Do not promote the draft bank to production or describe it as academically appro
 The source migration filename uses version `20261221120000`, while the Supabase migration API recorded the applied migration under `20270101105645`. This mismatch must be reconciled before PR #4 is merged or any release migration is generated. Do not manually edit remote migration history or reapply the file blindly. A controlled forward-only reconciliation plan is required to prevent migration drift or duplicate application.
 
 **Production remains unchanged. PR #4 and PR #19 remain Draft/unmerged.**
+
+
+### Migration filename reconciliation follow-up
+
+After the STAGING apply operation recorded remote version `20270101105645`, the PR #4 branch was updated to use the same migration filename version:
+- Added `supabase/migrations/20270101105645_admin_otp_atomic_consume.sql` (same blob SHA as the applied SQL).
+- Removed the older `supabase/migrations/20261221120000_admin_otp_atomic_consume.sql` path.
+- PR #4 branch head: `9a9557ef5b4c7dbba2498e1205255d40cc990e84`.
+- Admin Web CI and Admin Flutter CI were triggered for this updated head; their final results must be checked before acceptance.
+
+This aligns the repository migration filename with the recorded STAGING version and avoids a future CLI run attempting to apply the original filename as a missing migration. It does not alter remote migration history. Production remains unchanged.
