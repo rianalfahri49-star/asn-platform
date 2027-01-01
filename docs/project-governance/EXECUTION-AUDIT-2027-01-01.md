@@ -423,3 +423,10 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - These are SSR, HTTP, and public-client-environment checks only. They do not prove browser hydration, authenticated signup, live OTP, CRUD, or full CAT transactions.
 - MAEOS archive search was retried with an alternate query in current Project/Library scope; no result. The v0.1 source archive remains a blocker.
 
+### CAT database regression — final pass
+
+- Re-ran `supabase/sql/exam_sessions_regression.sql` on Staging: completed without SQL exception. Assertions cover RLS, unique active-session index, empty search_path, anon denial, authenticated session RPC grants, active-session reuse on retry, serialized/idempotent submit, server-derived deadline, and deadline-aware autosave.
+- Re-ran `supabase/sql/submit_exam_attempt_regression.sql` on Staging: completed without SQL exception. Assertions cover TKP option-score use, strict answer-shape validation, empty search_path, authenticated submit permission, and anon denial.
+- These are static database assertions, not real authenticated participant transactions. Do not mark A/B isolation or end-to-end CAT lifecycle as proven.
+- The legacy `submit_exam_attempt` RPC remains used by the separate `/latihan` practice flow; do not revoke its authenticated EXECUTE privilege without first migrating that flow and reviewing its contract. CAT simulation uses the separate server-authoritative session RPC path.
+
