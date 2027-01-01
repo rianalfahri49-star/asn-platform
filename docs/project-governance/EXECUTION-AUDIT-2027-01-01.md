@@ -165,3 +165,49 @@ Do not promote the draft bank to production or describe it as academically appro
 - All pending release/security changes remain subject to explicit approval and safe staging acceptance.
 
 **Master decision at audit end: NO-GO for public release. Continue safe code/docs/tests and STAGING-only verification; keep Production unchanged until the required approvals and acceptance evidence exist.**
+
+
+## 11. Follow-up Admin OTP hardening — STAGING only
+
+**Execution date:** 1 January 2027  
+**Workstream:** Website Admin / Supabase shared auth contract  
+**Status:** PARTIAL — migration and function source deployed to STAGING; runtime OTP acceptance remains pending.
+
+### Initial discrepancy found
+
+- STAGING Edge Function `admin-email-otp` was ACTIVE v1, but its deployed source did not match the current source in PR #4.
+- The deployed v1 verify path consumed a challenge using a direct table update after an earlier expiry check. The current PR #4 source instead calls `admin_consume_email_otp_challenge`, which locks the row and evaluates expiry using the database clock after the lock is acquired.
+- STAGING did not have `admin_consume_email_otp_challenge()` before the fix.
+
+### Changes executed
+
+1. Applied the repository migration `supabase/migrations/20261221120000_admin_otp_atomic_consume.sql` to STAGING project `dnlrktjcgkpowzbmntss`.
+   - Supabase recorded the remote migration as version `20270101105645`, name `admin_otp_atomic_consume`.
+   - The migration updates OTP challenge creation and failed-attempt counting to acquire locks before checking the database clock, and adds the atomic consume RPC.
+2. Deployed the exact PR #4 source `supabase/functions/admin-email-otp/index.ts` to STAGING.
+   - Edge Function version: 2.
+   - Status: ACTIVE.
+   - `verify_jwt=true` retained.
+   - Deployed source compared equal to the repository branch source (Git blob SHA `fc5acaded70988a05b4b818179e005a156ad13c9`).
+3. Ran a read-only/static SQL regression on STAGING:
+   - atomic consume RPC exists and has empty `search_path`;
+   - it uses row locking and `clock_timestamp()` expiry checks;
+   - create/increment/consume mutator RPCs are executable only by `service_role`, not `anon` or `authenticated`;
+   - synthetic admin JWT without a verified session is rejected by `private.is_admin_email_otp_verified()`, `get_admin_questions()`, and `admin_list_students()`.
+   - Result: PASS (the SQL block completed without an exception).
+4. No OTP email was sent. No Resend balance was used. No Production migration, Edge Function deployment, grant, auth setting, or secret was changed.
+
+### Remaining verification
+
+- Two-session lock/expiry race test using a disposable synthetic STAGING admin account and challenge.
+- Positive OTP email delivery and verification.
+- Wrong OTP attempts, five-attempt cap, expiry, replay, resend cooldown, and per-account rate limit.
+- Logout revocation and old-session denial.
+- Positive admin browser journey and negative non-admin/admin-without-OTP journey.
+- Do not use a real administrator's active challenge for concurrency tests.
+
+### Migration history reconciliation risk
+
+The source migration filename uses version `20261221120000`, while the Supabase migration API recorded the applied migration under `20270101105645`. This mismatch must be reconciled before PR #4 is merged or any release migration is generated. Do not manually edit remote migration history or reapply the file blindly. A controlled forward-only reconciliation plan is required to prevent migration drift or duplicate application.
+
+**Production remains unchanged. PR #4 and PR #19 remain Draft/unmerged.**
