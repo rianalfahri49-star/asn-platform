@@ -22,7 +22,7 @@ type Result = {
 };
 
 const LETTERS = ["A", "B", "C", "D", "E"];
-const MAX_LIMIT = 110 * 60;
+const MAX_LIMIT = 100 * 60;
 const SECONDS_PER_QUESTION = 60;
 
 function shuffleQuestions(items: Question[]) {
