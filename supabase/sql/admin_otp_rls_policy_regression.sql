@@ -1,4 +1,4 @@
--- Read-only regression for 20270101114500_enforce_admin_otp_rls_policies.
+-- Read-only regression for 20270101113817_enforce_admin_otp_rls_policies.
 -- Run after candidate migration on Staging. No DDL/DML.
 do $test$
 declare v_policy record;
