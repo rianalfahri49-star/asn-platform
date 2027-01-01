@@ -350,3 +350,8 @@ The fresh deployment `dpl_EBVGQjpuokASSYeaxrPBxrg2uYbH` is now READY.
 - `/admin/dashboard`, `/admin/pengguna`, `/admin/soal`, `/admin/materi`, `/admin/analitik`, and `/admin/transaksi` each returned HTTP 200 and rendered the Admin Console login surface with email and OTP fields.
 - Inspected the client-side JavaScript chunks loaded by `/admin/dashboard`: the STAGING Supabase URL `dnlrktjcgkpowzbmntss.supabase.co` was found in the Admin page bundle; the Production Supabase URL `xrkrzzfcyobrcauxtzaj.supabase.co` was not found in the inspected chunks.
 - This verifies the Admin Preview client is isolated to STAGING for the public Supabase client configuration. It does not verify authenticated OTP or CRUD transactions.
+
+
+### Website User Preview isolation verification — PASS
+
+The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY for commit `529d257a7d749e33723ee861c002ccdbcee83e9a`. The `/latihan` route returned HTTP 200. Inspected the client-side JavaScript chunks loaded by that route: the STAGING Supabase URL was present and the Production Supabase URL was absent. Both Website User and Website Admin Preview branches now have branch-scoped public client configuration targeting STAGING.
