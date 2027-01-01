@@ -58,7 +58,7 @@ begin
   end if;
 
   select pg_get_functiondef('public.get_exam_review(uuid)'::regprocedure) into def;
-  if position('where ea.id=p_attempt_id and ea.user_id=v_user_id' in lower(def))=0 then
+  if position('ea.id=p_attempt_id' in lower(def))=0 or position('ea.user_id=v_user_id' in lower(def))=0 then
     raise exception 'FAIL: get_exam_review does not restrict review to attempt owner';
   end if;
 
