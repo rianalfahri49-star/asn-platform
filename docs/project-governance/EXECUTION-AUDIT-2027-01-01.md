@@ -278,3 +278,8 @@ No question data was inserted, updated, or deleted in either database.
 For PR #4 branch head `9a9557ef5b4c7dbba2498e1205255d40cc990e84`:
 - Admin Web CI run #53128769971 completed SUCCESS. Lint, typecheck, build, and Playwright admin route guards passed.
 - Admin Flutter CI run #53128769951 completed SUCCESS for Flutter analyze and tests. Staging APK build and artifact upload were skipped because staging client configuration was absent; no APK artifact was produced. Android remains PAUSED.
+
+
+### Admin Preview smoke verification
+
+After the PR #4 migration filename alignment commit, Vercel deployment `dpl_DacRo6mAAyr1o2uMhf1Hyn6j1MEB` for branch head `9a9557ef5b4c7dbba2498e1205255d40cc990e84` was READY. Server-rendered Preview smoke checks returned HTTP 200 for `/admin/dashboard`, `/admin/pengguna`, `/admin/soal`, `/admin/materi`, `/admin/analitik`, and `/admin/transaksi`; each response included the Admin Console login surface and email field. This verifies route reachability and the unauthenticated login surface only, not live OTP or authenticated CRUD.
