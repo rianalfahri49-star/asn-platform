@@ -355,3 +355,52 @@ The fresh deployment `dpl_EBVGQjpuokASSYeaxrPBxrg2uYbH` is now READY.
 ### Website User Preview isolation verification — PASS
 
 The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY for commit `529d257a7d749e33723ee861c002ccdbcee83e9a`. The `/latihan` route returned HTTP 200. Inspected the client-side JavaScript chunks loaded by that route: the STAGING Supabase URL was present and the Production Supabase URL was absent. Both Website User and Website Admin Preview branches now have branch-scoped public client configuration targeting STAGING.
+
+---
+
+## Execution continuation — 1 January 2027 (Master Chat)
+
+### Latest verified implementation and tests
+
+- Website User PR #7 head updated to `5735b286fa0f4ef93fec36bbba170975a39f416d`.
+- Corrected `app/simulasi/page.tsx` from a 110-minute client display cap to the approved 100-minute cap. This aligns the pre-start duration display and elapsed-time calculation with the Staging server-side 6,000-second limit.
+- Previous PR #7 head `529d257a7d749e33723ee861c002ccdbcee83e9a` had latest CI run #53128377828 SUCCESS (quality + browser-e2e). CI for the new commit must be rechecked before this correction is marked verified.
+- Re-ran Staging 100-minute SQL regression against `start_exam_session` and `submit_exam_session`; DO assertion completed without SQL exception.
+- Re-ran Staging negative OTP SQL regressions for `admin_list_students` and `get_admin_questions`; both rejected an admin JWT claim without verified OTP. Definitions retain unconditional `private.is_admin_email_otp_verified()`, empty search_path, authenticated EXECUTE, and no anon EXECUTE.
+- Staging `admin-email-otp` is ACTIVE v2 with `verify_jwt=true`; Production has no registered Edge Function.
+
+### Additional Production privilege finding and candidate remediation
+
+- Read-only Production ACL audit found client TRUNCATE / REFERENCES / TRIGGER privileges across multiple application tables and anon SELECT on `profiles` and `user_subscriptions`. Existing PR #8 candidate did not cover every remaining grant.
+- Created stacked Draft PR #20: https://github.com/rianalfahri49-star/asn-platform/pull/20
+  - Branch: `fix/security-production-grant-followup`
+  - Base: `feature/p1-security-hardening` (PR #8)
+  - Migration: `20270101110800_harden_remaining_client_privileges.sql`
+  - Regression: `supabase/sql/remaining_client_privileges_regression.sql`
+  - Commits: `cca8146bd42a47d354ae4aa1b19840ffb079fa07`, `f2202cdf2cb577432bfc4b89e97441a3c8b62cdb`
+- Applied the idempotent grant-hardening migration to Staging only as `harden_remaining_client_privileges`; migration tool returned success. The new read-only regression then completed without SQL exception.
+- Post-check: all seven application tables showed anon/authenticated TRUNCATE, REFERENCES, and TRIGGER privileges false in Staging. Production read-only checks still show the pre-existing grants; Production was not changed.
+- PR #20 remains DRAFT and stacked on PR #8. Production rollout remains approval-gated.
+
+### Bank soal — independent content audit
+
+- Fetched and parsed all 13 content Markdown files in PR #10.
+- Structural count: 800 records (TWK 200, TIU 200, TKP 200, SKB 200); 0 option/key-format errors in the independent pass.
+- Editorial warning: five generic option phrases repeat 152 times each; one generic explanation repeats 108 times; several other phrases repeat 18–25 times. Twenty TIU stems share a generic sequence-instruction phrase and require contextual review.
+- Existing content audit CI is structural and treats repeated phrases as warnings; success does not prove academic/editorial validity.
+- PR #10 and Linear SUK-7 were annotated. Bank remains NOT APPROVED for publication/import pending rewrite and subject-matter/source review.
+
+### MAEOS Phase 1
+
+- Re-read `MASTER-SKILL-SUKSES-CPNS.md` and `MASTER-COORDINATION-PLAN.md` from main.
+- MAEOS v0.1 foundation archive remains unavailable in current Project/Library file search. Agent Registry, Skill Library, Workflow Library, and end-to-end MAEOS operation cannot yet be independently validated against the source archive.
+- Do not claim MAEOS Phase 1 fully operational until the source modules are available and the pilot workflow is tested end-to-end.
+
+### Current blockers and release decision
+
+- Website User: real authenticated CAT lifecycle, autosave/recovery, retry/idempotency, parallel submit, participant A/B isolation, signup/email confirmation/reset journey, and interactive Preview QA remain unproven.
+- Website Admin: live OTP send/verify, expiry/replay/rate-limit journey, positive admin browser journey, and negative non-admin journey remain unproven.
+- Production: OTP infrastructure absent; privilege remediation candidate pending review and explicit approval.
+- Bank: structural count complete but editorial quality gate not met.
+- MAEOS: v0.1 archive unavailable.
+- Release decision remains **NO-GO**. No merge, Production migration, Production deployment, secret change, or Production auth configuration change was performed.
