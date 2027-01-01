@@ -404,3 +404,12 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - Bank: structural count complete but editorial quality gate not met.
 - MAEOS: v0.1 archive unavailable.
 - Release decision remains **NO-GO**. No merge, Production migration, Production deployment, secret change, or Production auth configuration change was performed.
+
+### Retest results — 1 Jan 2027 (latest)
+
+- Website User PR #7 commit `5735b286fa0f4ef93fec36bbba170975a39f416d`: GitHub Actions run #53130952711 COMPLETED / SUCCESS; jobs `quality` and `browser-e2e` passed.
+- Security follow-up PR #20 commit `f2202cdf2cb577432bfc4b89e97441a3c8b62cdb`: Staging migration recorded as version `20270101111420` (`harden_remaining_client_privileges`). Read-only regression completed without SQL exception. Production post-check still shows the pre-existing grants; no Production mutation.
+- Content quality-gate PR #21 commit `ab16168c51f9301fbb6af7c47616743e45167ef4`: Content Bank Audit run #53131133136 COMPLETED / FAILURE as expected. Evidence: 800 items / 0 structural errors, but 5 repeated option phrases at 152x and 1 repeated explanation at 108x exceeded the new thresholds. The workflow now blocks the current draft rather than treating those patterns as warnings only.
+- PR #20's automatic Admin Flutter workflow run #53130494577 COMPLETED / SUCCESS; this was a branch-triggered build only and does not reactivate Android work.
+- PR #7, #20, #21 remain Draft. No merge or Production rollout.
+
