@@ -281,7 +281,7 @@ export default function SimulasiPage() {
         <p className="text-xs font-extrabold uppercase tracking-widest text-blue-600">Ujian berbatas waktu</p>
         <h1 className="mt-2 text-3xl font-black">Simulasi CAT SKD</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-          Simulasi menggunakan soal yang diterbitkan admin. Durasi mengikuti jumlah soal yang tersedia (1 menit per soal, maksimal 110 menit). Sesi dikumpulkan otomatis saat waktu habis.
+          Simulasi menggunakan soal yang diterbitkan admin. Durasi mengikuti jumlah soal yang tersedia (1 menit per soal, maksimal 100 menit). Sesi dikumpulkan otomatis saat waktu habis.
         </p>
 
         {!started && !done && (
