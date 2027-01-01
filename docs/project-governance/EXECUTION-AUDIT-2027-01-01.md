@@ -341,3 +341,12 @@ A fresh Preview deployment was triggered for PR #4 branch head `9a9557ef5b4c7dbb
 - URL: `https://suksescpns-uxtqyaqbi-rokok-sin.vercel.app`.
 - Status at log update: BUILDING.
 - Verify final READY state and inspect client bundle/backend behavior before treating the Preview as isolated.
+
+
+### Admin Preview isolation verification — PASS
+
+The fresh deployment `dpl_EBVGQjpuokASSYeaxrPBxrg2uYbH` is now READY.
+
+- `/admin/dashboard`, `/admin/pengguna`, `/admin/soal`, `/admin/materi`, `/admin/analitik`, and `/admin/transaksi` each returned HTTP 200 and rendered the Admin Console login surface with email and OTP fields.
+- Inspected the client-side JavaScript chunks loaded by `/admin/dashboard`: the STAGING Supabase URL `dnlrktjcgkpowzbmntss.supabase.co` was found in the Admin page bundle; the Production Supabase URL `xrkrzzfcyobrcauxtzaj.supabase.co` was not found in the inspected chunks.
+- This verifies the Admin Preview client is isolated to STAGING for the public Supabase client configuration. It does not verify authenticated OTP or CRUD transactions.
