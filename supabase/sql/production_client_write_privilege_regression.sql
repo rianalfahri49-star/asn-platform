@@ -1,4 +1,4 @@
--- Read-only regression for 20270101113000_harden_production_client_writes_and_definer_search_path.
+-- Read-only regression for 20270101113010_harden_production_client_writes_and_definer_search_path.
 -- Run after candidate migration. This script performs no DDL/DML.
 do $test$
 declare t text; c record;
