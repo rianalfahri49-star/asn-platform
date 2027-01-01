@@ -99,12 +99,22 @@ for (const [set, count] of repeated(optionSetCounts, 3)) warnings.push("Repeated
 for (const [text, count] of repeated(explanationCounts, 3)) warnings.push("Repeated explanation (" + count + "x): " + text.slice(0, 140));
 
 const repeatedOptions = repeated(optionTextCounts, 10).slice(0, 20);
+const severeRepeatedOptions = repeated(optionTextCounts, 50);
+const severeRepeatedExplanations = repeated(explanationCounts, 50);
+for (const [text, count] of severeRepeatedOptions) {
+  errors.push("Excessive repeated option phrase (" + count + "x): " + text.slice(0, 140));
+}
+for (const [text, count] of severeRepeatedExplanations) {
+  errors.push("Excessive repeated explanation (" + count + "x): " + text.slice(0, 140));
+}
 console.log("CONTENT BANK STRUCTURAL AUDIT");
 console.log(JSON.stringify({
   filesScanned: files.length,
   totalQuestions: questions.length,
   categoryCounts: Object.fromEntries(Object.entries(byCategory).map((entry) => [entry[0], entry[1].length])),
-  structuralErrors: errors.length,
+  structuralAndQualityGateErrors: errors.length,
+  severeRepeatedOptionPhrases: severeRepeatedOptions.length,
+  severeRepeatedExplanations: severeRepeatedExplanations.length,
   qualityWarnings: warnings.length,
   repeatedOptionPhrasesTop20: repeatedOptions.map((entry) => ({ count: entry[1], text: entry[0] })),
 }, null, 2));
