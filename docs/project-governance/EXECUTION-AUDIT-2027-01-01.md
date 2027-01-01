@@ -271,3 +271,10 @@ Keep the 800-item PR as a content draft. Do not import/publish it to either data
 6. Master approves the import contract and release plan.
 
 No question data was inserted, updated, or deleted in either database.
+
+
+### CI verification after migration filename alignment
+
+For PR #4 branch head `9a9557ef5b4c7dbba2498e1205255d40cc990e84`:
+- Admin Web CI run #53128769971 completed SUCCESS. Lint, typecheck, build, and Playwright admin route guards passed.
+- Admin Flutter CI run #53128769951 completed SUCCESS for Flutter analyze and tests. Staging APK build and artifact upload were skipped because staging client configuration was absent; no APK artifact was produced. Android remains PAUSED.
