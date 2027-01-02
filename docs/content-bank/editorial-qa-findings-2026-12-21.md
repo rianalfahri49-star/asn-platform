@@ -68,3 +68,30 @@ It does **not** establish:
 - [ ] Keep the bank marked draft until the above gates pass.
 
 **Editorial rule:** do not auto-rewrite hundreds of questions with a single generic template to silence the warnings. A cosmetic rewrite would hide the warning without improving the assessment. Each item requires scenario-specific distractors, a defensible key, and an explanation that teaches the underlying concept.
+
+
+## 10. Remediation and strict quality-gate verification — 2 January 2027
+
+The following editorial remediation was committed to the content branch:
+
+- **TWK-49–200 (152 items):** replaced the repeated five-option response set with topic-specific alternatives for Pancasila, constitutional/legal principles, NKRI, Bhinneka Tunggal Ika, bela negara, ASN ethics, history, and Indonesian language. The existing answer-key positions were preserved and checked against the intended best-response option. All 152 items retain exactly five A–E options and one key marker.
+- **SKB-85–200 (116 items):** replaced the repeated generic explanation with item-specific rationales linked to each scenario and keyed action. The rationales remain editorial drafts and have not received independent subject-matter-expert approval.
+- **Audit parser:** updated Unicode normalization in PR #21 to preserve symbol characters (`\p{S}` and `\p{M}`) so TIU figural stimuli and options are not reduced to empty strings during duplicate analysis.
+
+### Verification evidence
+- Content branch structural workflow run **#53264950969** completed SUCCESS after the TWK rewrite.
+- Strict PR quality-gate workflow run **#53265082213** completed SUCCESS against the current content-branch merge result.
+- The strict audit parsed **800 questions across 14 files** and reported:
+  - `structuralAndQualityGateErrors: 0`
+  - `severeRepeatedOptionPhrases: 0`
+  - `severeRepeatedExplanations: 0`
+  - `qualityWarnings: 2`
+- The two remaining warnings are repeated TIU figural option sets: one set appears 4 times (`■ □ △ ◇ ○`) and another 3 times (`← ↑ → ↓ ↗`). These are non-blocking warnings under the current gate but still require editorial review for distractor quality and item differentiation.
+
+### Remaining publication limitations
+- The TWK stems still use a number of templated scenario formulations; the option rewrite does not constitute independent academic approval.
+- All 800 items still require independent content/key review, semantic duplicate review, and psychometric validation before publication.
+- TIU-181–200 still require device/font rendering QA; these are text-symbol figural items, not image-based stimuli.
+- The SKB references and terminology still require validation against the standards and regulations applicable to the intended selection year.
+
+**Editorial decision remains NO-GO for public publication and Production import.** Passing the automated structural/repetition gate proves only the checks encoded by the validator; it does not certify academic accuracy, official BKN status, or psychometric validity.
