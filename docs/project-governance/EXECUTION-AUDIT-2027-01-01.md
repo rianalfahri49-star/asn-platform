@@ -595,3 +595,18 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
   - qualityWarnings = 0.
 - Unicode normalization in PR #21 preserves symbol and combining-mark code points, allowing figural stems/options to participate in duplicate detection.
 - Remaining publication gates are independent academic/SME review, legal/standards currency, semantic uniqueness, psychometric validation, and real device rendering QA. Bank remains DRAFT / NO-GO for public release or Production import.
+
+
+### Admin OTP logout/revocation UI tests — final CI evidence, 2 Jan 2027
+- Extended `tests/admin-web/otp-flow.spec.ts` to verify that OTP verification revocation is requested before Supabase Auth logout, and that an OTP-revocation failure does not clear the Auth session.
+- Corrected the failure-message assertion to match the actual error surfaced by `signOutAdmin`.
+- Final Website Admin CI run **#53266148557** completed SUCCESS:
+  - lint: success
+  - typecheck: success
+  - production build: success
+  - Playwright: **14 passed** (6.2s)
+- Admin Flutter workflow #53266147929 completed SUCCESS because it is attached to the shared PR #4. No Flutter/APK source changed; Android remains PAUSED.
+- Latest Admin Preview deployment for commit `b6440d68db5883918ba6563a3fe09101b7761a2c` is READY; `/admin/dashboard` returned HTTP 200 and SSR includes the Admin Console login form. This is route reachability only; the Playwright OTP tests use mocked Auth/Edge Function responses.
+
+### Evidence boundary
+- These Playwright cases verify client-side OTP/login/logout state transitions with mocked network responses. They do not prove real OTP email delivery, expiry/replay enforcement in the live Staging database, atomic challenge consumption, RLS, or live session revocation.
