@@ -48,12 +48,12 @@ begin
   end if;
 
   select pg_get_functiondef('public.save_exam_session(uuid,jsonb)'::regprocedure) into def;
-  if position('whereid=p_session_idanduser_id=v_user_id' in lower(def))=0 then
+  if position('whereid=p_session_idanduser_id=v_user_id' in regexp_replace(lower(def),'[[:space:]]+','','g'))=0 then
     raise exception 'FAIL: save_exam_session does not lock an owned session';
   end if;
 
   select pg_get_functiondef('public.submit_exam_session(uuid)'::regprocedure) into def;
-  if position('whereid=p_session_idanduser_id=v_user_id' in lower(def))=0 then
+  if position('whereid=p_session_idanduser_id=v_user_id' in regexp_replace(lower(def),'[[:space:]]+','','g'))=0 then
     raise exception 'FAIL: submit_exam_session does not lock an owned session';
   end if;
 
