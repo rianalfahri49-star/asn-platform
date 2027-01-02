@@ -189,7 +189,7 @@ test("admin Auth session is retained when OTP revocation fails", async ({ page }
   await expect(page.getByText("Menu MVP")).toBeVisible();
 
   await page.getByRole("button", { name: "Keluar" }).click();
-  await expect(page.getByText(/Gagal mencabut sesi admin/)).toBeVisible();
+  await expect(page.getByText(/Sesi admin belum berhasil dicabut/)).toBeVisible();
   await expect(page.getByText("Menu MVP")).toBeVisible();
   expect(actions.slice(-2)).toEqual(["verify", "logout"]);
   expect(authLogoutCalls).toEqual([]);
