@@ -15,7 +15,7 @@ const stemCounts = new Map();
 
 function normalize(value) {
   return value.toLowerCase().replace(/\*\*/g, "").replace(/[\x60*_]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+    .replace(/[^\p{L}\p{N}\p{S}\p{M}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
 
 for (const file of files) {
