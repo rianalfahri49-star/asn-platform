@@ -1,0 +1,184 @@
+# Execution Checkpoint — Sukses CPNS × MAEOS
+
+**Audit date:** 3 January 2027 (Asia/Jakarta)  
+**Repository:** `rianalfahri49-star/asn-platform`  
+**Audit method:** live read-only GitHub, GitHub Actions, Vercel, and Supabase inspection; Staging read-only regression execution.  
+**Safety:** No PR merge, Production migration, Production DDL/DML, secret update, auth configuration change, or Production deployment was performed.
+
+## 1. Executive status
+
+- Website User: **PARTIALLY DONE / NO-GO**.
+- Website Admin: **PARTIALLY DONE / NO-GO**.
+- Supabase Staging security candidate: **PARTIALLY VERIFIED**; three read-only regression scripts passed.
+- Supabase Production security: **NO-GO**; broad client privileges and role-only Admin RLS remain.
+- Question bank: **STRUCTURAL/REPETITION GATE PASS**, academic review not established.
+- MAEOS Phase 1: **PARTIALLY VERIFIED**; operational end-to-end status not established.
+- Android: **PAUSED**.
+- Production: unchanged.
+
+## 2. Current GitHub and CI evidence
+
+Repository default branch is `main`; current observed main SHA is `d5644a4ce67794c2d0b8c6a7384c54b0a68ae462`.
+
+### Website User — PR #7
+
+- Branch: `fix/website-user-timer-reliability`.
+- Current PR head: `2e78ece70144a2bdbc6b801998ecc9972b1668f1`.
+- PR remains OPEN / DRAFT / UNMERGED.
+- GitHub Actions run #53132770557 completed SUCCESS; both `quality` and `browser-e2e` jobs succeeded.
+- Vercel Preview deployment `dpl_DsBXvH2DGZ19PHWR4dsSkdPjvSxb` for the same SHA is READY.
+- Current compare against main: 80 commits ahead, 6 behind; status diverged.
+- Release blockers: real authenticated participant A/B isolation; real CAT start/autosave/recovery/retry/idempotent parallel submit; real signup/email confirmation/password reset; interactive Preview QA; Preview-to-Staging environment targeting evidence.
+- CI E2E success is not evidence of real Supabase authenticated transaction coverage unless the tests explicitly exercise live credentials and data. Do not infer that from the run summary.
+
+### Website Admin — PR #4
+
+- Branch: `feature/admin-console-integration`.
+- Current PR head: `b6440d68db5883918ba6563a3fe09101b7761a2c`.
+- PR remains OPEN / DRAFT / UNMERGED.
+- GitHub Actions run #53266148557 completed SUCCESS. Admin Web job passed lint, typecheck, build, and 14 Playwright tests.
+- Latest Admin Preview deployment for the same SHA is READY.
+- Current compare against main: 62 commits ahead, 19 behind; status diverged.
+- OTP client-flow Playwright tests are mocked. Live Resend email, real OTP database consume, real RLS enforcement through HTTP, and session revocation with live auth identities remain unverified.
+- APK workflow was triggered by shared PR automation; Android remains paused and no APK code changes are part of this Admin Web test evidence.
+
+### Related security and CAT PRs
+
+- PR #8: base P1 security candidate, DRAFT.
+- PR #15: unconditional OTP guards for `admin_list_students` and `get_admin_questions`, DRAFT.
+- PR #18: approved CAT duration hard cap of 100 minutes, DRAFT. Its Staging migration and SQL regression are recorded PASS.
+- PR #20: remaining Production privilege, SECURITY DEFINER search_path, and Admin OTP RLS candidate, DRAFT.
+- Do not merge stacked PRs independently without dependency review and Master approval.
+
+## 3. Supabase live observations
+
+Both projects were observed `ACTIVE_HEALTHY`:
+
+- Production `xrkrzzfcyobrcauxtzaj`.
+- Staging `dnlrktjcgkpowzbmntss`.
+
+Migration ledger:
+- Production: 19 records.
+- Staging: 33 records.
+
+Edge Functions:
+- Production: no Edge Functions listed.
+- Staging: `admin-email-otp` ACTIVE, version 2, `verify_jwt=true`.
+
+### Effective privileges
+
+A direct read-only `has_table_privilege` / `has_column_privilege` check confirmed the five previously reported narrow findings are now false in Production:
+- anon SELECT on `exam_attempts`.
+- authenticated DELETE on `profiles`.
+- authenticated TRUNCATE on `questions`.
+- client SELECT on `payment_orders`.
+- client SELECT on `payment_orders.payment_url` and `provider_payload`.
+
+However, the broader current Production matrix still shows:
+- anon INSERT/UPDATE/DELETE and TRUNCATE/REFERENCES/TRIGGER on several application tables.
+- anon SELECT on `profiles`, `learning_materials`, and `user_subscriptions`.
+- authenticated direct writes on `exam_attempts`, `payment_orders`, `user_subscriptions`, and `user_study_activity`.
+- client TRUNCATE/REFERENCES/TRIGGER on several application tables.
+These are effective grants, not merely stale issue text. RLS is not a substitute for least-privilege grants.
+
+Staging has the intended narrower privilege matrix. It retains authenticated content CRUD grants for questions/materials and profile self-service while denying direct writes to private attempts/payments/subscriptions/activity and denying client maintenance privileges.
+
+### Admin OTP RLS
+
+A live catalog comparison of the six Admin RLS policies found:
+- Production: all six policies remain role-only; none references `private.is_admin_email_otp_verified()`.
+- Staging: all six policies require `private.is_admin_email_otp_verified()`.
+
+The Staging helper and guarded RPCs are present. Production has no OTP Edge Function and has not received the OTP migration. Do not claim Production Admin is OTP-protected.
+
+### Read-only Staging regressions rerun in this checkpoint
+
+The following scripts were fetched from branch `fix/security-production-grant-followup`, inspected as read-only DO-block assertions with no DDL/DML, and executed on Staging:
+1. `supabase/sql/remaining_client_privileges_regression.sql` — completed without SQL exception.
+2. `supabase/sql/production_client_write_privilege_regression.sql` — completed without SQL exception.
+3. `supabase/sql/admin_otp_rls_policy_regression.sql` — completed without SQL exception.
+
+These results validate catalog/privilege/policy assertions only. They do not replace live HTTP/authenticated OTP E2E.
+
+### Current Supabase advisor findings
+
+Production:
+- Security Advisor: one anon SECURITY DEFINER warning for public `get_leaderboard()`; five authenticated SECURITY DEFINER warnings; leaked-password protection disabled.
+- Performance Advisor: six multiple-permissive-policy warnings and five unused-index INFO findings.
+- Health Advisor: no findings.
+
+Staging:
+- Security Advisor: two intentional service-role-only OTP tables with RLS and no client policies; one public leaderboard SECURITY DEFINER warning; nine authenticated SECURITY DEFINER warnings.
+- Performance Advisor: eight RLS initplan warnings and six unused-index INFO findings.
+- Health Advisor: no findings.
+
+SECURITY DEFINER warnings require per-function authorization review; do not mass-revoke. Performance findings are not release blockers by themselves but should remain tracked.
+
+## 4. Vercel
+
+- Project `suksescpns`, framework Next.js.
+- Website User Preview for current PR #7 head is READY.
+- Website Admin Preview for current PR #4 head is READY.
+- Project SSO protection is enabled for deployment URLs except custom domains.
+- Environment variable values were not read. Preview-to-Staging Supabase targeting remains unverified.
+- Deployment READY is not product release acceptance.
+
+## 5. Question bank
+
+PR #21 strict repetition quality gate remains DRAFT and mergeable.
+- Latest merge-result run #53265778229 completed SUCCESS.
+- Audit reported 14 files / 800 questions.
+- `structuralAndQualityGateErrors=0`.
+- `severeRepeatedOptionPhrases=0`.
+- `severeRepeatedExplanations=0`.
+- `qualityWarnings=0`.
+- Unicode normalization preserves figural symbols; TIU-181–200 distractor sets were varied.
+- This is a structural/repetition quality gate only. It does not establish factual answer correctness, academic approval, curriculum alignment, or psychometric validity.
+- PR #10 curriculum/contents draft remains separate and must not be conflated with an approved production bank.
+
+## 6. MAEOS Phase 1
+
+Repository governance documents exist:
+- `docs/project-governance/MASTER-SKILL-SUKSES-CPNS.md`.
+- `docs/project-governance/MASTER-COORDINATION-PLAN.md`.
+- GitHub Issue #6 remains the coordination backlog.
+
+The `MAEOS_v0.1_foundation.zip` archive and complete Master Instructions / Agent Registry / Skill Library / Workflow Library were not located in the accessible current conversation/Library search or the checked repository governance/automation paths during this audit. Do not infer their contents or claim operational activation.
+
+Phase 1 remains PARTIALLY VERIFIED until the foundation files are available and an end-to-end pilot demonstrates agent ownership, routing, tool permission boundaries, execution logging, failure handling, recovery, and independent QA evidence.
+
+## 7. Priorities and next actions
+
+### P0 — Release/security blockers
+1. Review PRs #8, #15, and #20 as a dependency chain; Production remains unchanged.
+2. Plan a coordinated Production forward-only migration and explicit approval for client privilege hardening and Admin OTP RLS.
+3. Do not enable Production Admin OTP until schema, Edge Function, secrets, and both web/mobile client contracts are approved and tested.
+4. Run real Staging synthetic identity tests for Admin OTP, negative authorization, participant A/B isolation, and CAT lifecycle.
+5. Verify Website User Preview env targets Staging without exposing secret values.
+
+### P1 — Product acceptance
+1. Resolve PR #7 and PR #4 branch divergence against main using reviewed conflict resolution; do not blindly rebase or force-push.
+2. Run live Auth and CAT journeys using synthetic accounts and a test mailbox.
+3. Run Admin live email/OTP/expiry/replay/revocation and full CRUD tests.
+4. Keep UI E2E mock tests clearly labelled as mock coverage.
+
+### P2 — Content
+1. Retain PR #21 repetition gate.
+2. Complete subject-matter review of all 800 records, answers, explanations, and official curriculum/regulatory alignment.
+3. Do not import or publish until academic review and Staging import verification are documented.
+
+### P3 — MAEOS and documentation
+1. Locate/provide the MAEOS v0.1 foundation archive from the Project/Library.
+2. Validate registry and workflow modules against real tool execution.
+3. Maintain one durable execution log and link evidence by commit/run/PR.
+
+### P4 — Deferred
+- Android remains paused.
+- Cosmetic/SEO enhancements remain secondary to P0/P1 gates.
+
+## 8. Safety and release decision
+
+No Production data, schema, grants, RLS, Auth settings, Edge Functions, secrets, or deployments were changed in this checkpoint. No PR was merged.
+
+**Release decision: NO-GO for Website User and Website Admin.**  
+The current evidence supports successful CI and Preview builds, and stronger Staging security regression coverage, but does not yet prove live authenticated product journeys or Production security readiness.
