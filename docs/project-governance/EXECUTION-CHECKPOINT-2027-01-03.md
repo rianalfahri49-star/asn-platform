@@ -260,3 +260,32 @@ The live Staging Edge Function source was retrieved read-only:
 - MAEOS Phase 1: PARTIALLY VERIFIED / NOT OPERATIONAL; no new foundation archive or runtime evidence was available.
 - No Production operation, secret/config mutation, migration, merge, deployment, billing change, or persistent Staging DML was performed in this batch.
 - Next safe actions: reconcile PR dependency history without blind rebase; add explicit default-ACL regression coverage for the application migration owner; review each SECURITY DEFINER body/grant against its documented contract; obtain an authorized Staging mailbox and verified secret configuration before live OTP E2E; obtain synthetic participant identities/test mailbox before A/B and full CAT E2E. Keep Production rollout as a separate explicit approval package.
+
+
+## 14. Staging synthetic participant isolation and CAT RPC lifecycle — 3 January 2027
+
+A transaction-scoped integration test was executed directly against Supabase STAGING `dnlrktjcgkpowzbmntss`. It created two synthetic Auth identities and associated profile/attempt/session rows inside a database transaction, switched to the `authenticated` database role with each identity's JWT claims, ran assertions, and rolled the entire transaction back. These are synthetic database identities, not real sign-ins through Supabase Auth or browser sessions.
+
+### Participant A/B row isolation — PASS
+- A could see exactly A's profile, attempt, and exam session; B's corresponding rows were invisible.
+- B could see exactly B's profile, attempt, and exam session; A's corresponding rows were invisible.
+- `get_active_exam_session()` recovered the correct owner session for each identity.
+- `get_exam_review()` returned the owner's review row for each identity.
+- Cross-user RPC probes in both directions rejected access to the other participant's review, save, and submit session operations. A separate probe returned the expected `Exam attempt not found` for A requesting B's attempt.
+- The test ran under `SET LOCAL ROLE authenticated`, with synthetic JWT claims. No persistent rows were retained.
+
+### CAT RPC lifecycle — PASS (transaction-scoped Staging integration)
+For one synthetic participant and one published free Staging question:
+1. `start_exam_session()` created a server-side session.
+2. Repeating start returned the same active session ID (retry behavior).
+3. The one-question deadline was exactly 60 seconds from the server timestamps.
+4. `save_exam_session()` stored a valid answer snapshot.
+5. `get_active_exam_session()` recovered the same session and saved answer snapshot.
+6. `submit_exam_session()` created an attempt and marked the session submitted.
+7. Repeating submit returned the same attempt ID (idempotency).
+8. Session `attempt_id` matched the persisted attempt ID.
+- Result JSON was captured from the transaction; the example score was 0 for the selected answer and question. The transaction was rolled back after assertions.
+- A follow-up read-only check confirmed zero persistent synthetic Auth users, attempts, or sessions remained.
+
+### Evidence boundary
+This closes a meaningful database/RPC-level participant isolation and CAT lifecycle gap on Staging, but it is **not** live HTTP/Browser E2E and does not prove actual email registration/confirmation, password recovery, browser session persistence, network interruption recovery, or concurrent parallel submit from separate clients. Website User therefore remains NO-GO pending those remaining release gates.
