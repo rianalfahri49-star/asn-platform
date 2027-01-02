@@ -143,3 +143,17 @@ Content publication and SKB integration remain **NO-GO** pending academic review
 ### MAEOS decision
 
 MAEOS Phase 1 remains **PARTIALLY VERIFIED / NOT OPERATIONAL**. Governance instructions exist and the automation policy regression is tested, but the foundation archive, full Agent/Skill/Workflow registries, actual Copilot execution, agent routing, durable runtime logs/recovery, and independent QA orchestration are not proven. Do not claim MAEOS is fully active.
+
+
+## 12. Staging Admin OTP negative-path probe
+
+A read-only transaction was run on Staging using a synthetic Admin JWT claim set (random test subject and session UUID) with no corresponding verified OTP session. The query switched to the `authenticated` database role, called `private.is_admin_email_otp_verified()`, and read the four Admin-sensitive tables; the transaction was rolled back.
+
+Observed result:
+- `admin_otp_verified = false`.
+- `profiles_visible = 0`.
+- `exam_attempts_visible = 0`.
+- `payment_orders_visible = 0`.
+- `subscriptions_visible = 0`.
+
+Important limitation: a separate owner-level count showed all four Staging tables currently contain zero rows. Therefore the helper's fail-closed result is dynamically verified, but the zero-row visibility result is not a conclusive row-level denial test against populated records. No live email/OTP flow or positive verified-session test was performed.
