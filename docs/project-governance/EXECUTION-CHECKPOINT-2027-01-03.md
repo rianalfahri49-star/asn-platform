@@ -221,3 +221,42 @@ The live Staging Edge Function source was retrieved read-only:
 - Verification delegates one-time challenge consumption to `admin_consume_email_otp_challenge`, with row-lock/expiry enforcement described in the source; wrong-attempt increments use a database RPC.
 - Logout marks outstanding challenge consumed and deletes the verified-session row before returning success.
 - This is source inspection, not a live HTTP delivery/verification/replay/expiry/revocation test. Secret presence and sender-domain validity remain unverified through the available connector. No function redeployment or secret mutation was performed.
+
+
+## 13. Fresh release-readiness re-audit — 3 January 2027 (Batch 01)
+
+### GitHub PR and branch state (live)
+- PR #4 Website Admin: OPEN/DRAFT/UNMERGED, head `b6440d68db5883918ba6563a3fe09101b7761a2c`; 62 commits ahead / 19 behind `main`. The compare is `diverged`; mergeability metadata alone is not integration evidence.
+- PR #7 Website User: OPEN/DRAFT/UNMERGED, head `eae98f7c21e963555af42ce711925b27e5d55a88`; 82 ahead / 6 behind `main`; `diverged`.
+- PR #8 security base: OPEN/DRAFT, head `11245c6e617af050383f9933ad86694790845adb`; 74 ahead / 41 behind current PR #4; `mergeable=false`.
+- PR #15 OTP RPC guard: OPEN/DRAFT, head `85cc4bc72dbbbe8567cabf5b91914c367b98a20d`; 5 ahead / 6 behind current PR #4.
+- PR #18 CAT 100-minute cap: OPEN/DRAFT, head `bafb424eda98aae2f6dc098bce24dc77700747fa`; 9 ahead / 9 behind current PR #7.
+- PR #20 Production grant/OTP RLS candidate: OPEN/DRAFT, head `c3c992058050c7085a6114a75b8f3d3afb6bc4af`; 17 ahead / 2 behind PR #8.
+- PR #21 content quality gate: OPEN/DRAFT, head `c0a77e080ce42050fbbadf36679b4316406c3239`; 6 ahead / 8 behind its content base.
+- PR #19 documentation coordinator: OPEN/DRAFT, head `f3327309701285c6a205981510568a29f1b0439f`; 45 ahead / 0 behind `main`.
+- No blind rebase, merge, retarget, or force-push was performed. PR dependency chain remains #4 → #8, with #15 OTP RPC guards and #20 privilege/RLS follow-up requiring explicit reconciliation; #7 → #18 requires safe CAT-duration integration.
+
+### Exact-head CI and Vercel evidence
+- PR #7 exact head `eae98f7c21e963555af42ce711925b27e5d55a88`: Actions run #53331452449 COMPLETED/SUCCESS. Jobs `quality` and `browser-e2e` both passed; steps include lint, typecheck, unit tests, build, and Playwright. The browser suite is 17 public-route/UI tests, not live Auth or CAT transaction coverage. Vercel Preview deployment `dpl_2wRYYi4nGpTFoKeSV4p7WofeyqAd` for the exact SHA is READY.
+- PR #4 exact head `b6440d68db5883918ba6563a3fe09101b7761a2c`: Admin Web run #53266148557 COMPLETED/SUCCESS; lint, typecheck, build, and 14 route/OTP mock-flow Playwright tests passed. Vercel Preview deployment `dpl_GjHKSeqDMTz6tMjbQbKS4Y4KWyCD` for the exact SHA is READY. This is not live Supabase/OTP/CRUD proof.
+- PR #18 run #52874335322 SUCCESS; PR #21 run #53265778229 SUCCESS. PR #15 exact-head lookup found Admin Flutter APK run #52117384061 SUCCESS; PR #20 exact-head lookup found Admin Flutter APK run #53262709429 SUCCESS. These APK runs do not validate the SQL security migrations. No workflow run was found for PR #8 exact head.
+- Both Web Preview targets were previously verified branch-scoped to Staging; the current Preview build state does not prove live product behavior.
+
+### Fresh Supabase Production vs Staging findings (read-only)
+- Both projects remain ACTIVE_HEALTHY. Production has 19 migration records through `20261205181758`; Staging has 33 through `20270101113817`.
+- Production has no `admin_email_otp_challenges` or `admin_verified_sessions` tables and no Edge Function registered. Staging has both OTP tables and `admin-email-otp` ACTIVE v2 with `verify_jwt=true`.
+- Six Production Admin RLS policies are still role-only; none includes `private.is_admin_email_otp_verified()`. Staging's corresponding six policies include the OTP helper in USING and, for ALL policies, WITH CHECK.
+- Production's effective table grants remain materially broader than Staging. Across the seven application tables, Production still reports anon INSERT on 6 tables, UPDATE on 6, DELETE on 5, TRUNCATE on 5, REFERENCES on 6, TRIGGER on 6, and SELECT on 3; authenticated still reports INSERT on 6, UPDATE on 6, DELETE on 5, TRUNCATE on 5, REFERENCES on 6, TRIGGER on 6, and SELECT on 5. Some privileges are intended only in narrowly scoped Staging content/admin paths; Production's broad matrix fails least-privilege release acceptance. Staging has no anon writes and only public free-content SELECT; authenticated writes are limited to profile self-service and admin-content tables subject to OTP RLS, while attempt/payment/subscription/activity writes are denied.
+- Production default ACLs for objects created by `postgres` still grant broad table DML/maintenance privileges to anon/authenticated and default function EXECUTE to PUBLIC/anon/authenticated. Staging's `postgres` defaults are narrowed. Both environments show broad default ACL entries for platform-managed `supabase_admin`; PR #20's existing candidate explicitly scopes `postgres` and leaves `supabase_admin` untouched. This is documented as a managed-role exception requiring owner/creation-path review, not permission to change Supabase-managed defaults blindly.
+- Production Security Advisor still reports public `get_leaderboard()` SECURITY DEFINER (intentional opt-in endpoint pending documented exception), five authenticated SECURITY DEFINER RPC warnings, and leaked-password protection disabled. Production Health Advisor has no findings; Performance Advisor has six multiple-permissive-policy warnings and five unused-index INFO findings.
+- Staging Security Advisor reports two RLS-enabled OTP tables without client policies (intentional service_role-only access), public leaderboard warning, and nine authenticated SECURITY DEFINER warnings. Per-function authorization review is required; do not mass-revoke.
+- Candidate PR #20 migrations `20270101111420`, `20270101113010`, and `20270101113817` are recorded in Staging and its three read-only regression scripts passed in earlier execution. They are not present in Production. PR #15's two OTP RPC migrations are also recorded in Staging and its static negative tests reject synthetic admin claims without a verified OTP session.
+- Staging OTP source v2 was inspected; secret presence, sender validity, live delivery, valid/wrong/expired/replay/rate-limit tests, and positive verified-admin session are still unverified. No mailbox connector or safe live OTP invocation was available in this batch.
+
+### Batch 01 decision and work remaining
+- Website User: NO-GO — exact-head CI and Preview PASS, but real Auth lifecycle, two-user row isolation, real CAT autosave/recovery/parallel submit/idempotency remain unproven.
+- Website Admin: NO-GO — exact-head CI and Preview PASS, but live email OTP, expiry/replay/rate limit/revocation, non-admin denial, populated-data RLS, and CRUD are unproven.
+- Security: NO-GO — Production still has broad client/default grants, role-only Admin policies, no OTP schema/function, and disabled leaked-password protection. Staging candidates are not Production approval.
+- MAEOS Phase 1: PARTIALLY VERIFIED / NOT OPERATIONAL; no new foundation archive or runtime evidence was available.
+- No Production operation, secret/config mutation, migration, merge, deployment, billing change, or persistent Staging DML was performed in this batch.
+- Next safe actions: reconcile PR dependency history without blind rebase; add explicit default-ACL regression coverage for the application migration owner; review each SECURITY DEFINER body/grant against its documented contract; obtain an authorized Staging mailbox and verified secret configuration before live OTP E2E; obtain synthetic participant identities/test mailbox before A/B and full CAT E2E. Keep Production rollout as a separate explicit approval package.
