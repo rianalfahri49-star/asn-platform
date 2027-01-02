@@ -192,3 +192,12 @@ After the initial checkpoint, two further read-only CAT regression scripts were 
 - `supabase/sql/exam_sessions_100_minute_regression.sql` — completed without SQL exception. Assertions confirm the CAT start deadline and submitted duration cap are 6,000 seconds, using 60 seconds per question with a 100-minute hard cap.
 
 These are static/catalog/function-definition regressions. They do not constitute a live authenticated CAT transaction, two-participant isolation test, actual autosave/recovery, or concurrent submit E2E. The P0 live acceptance blockers remain open.
+
+
+## 10. CI log-level clarification
+
+The current workflow logs were inspected, not only the summary badges:
+- Website User browser job #164532813554 ran 17 Playwright tests and all 17 passed. These tests cover public route rendering at mobile/tablet/desktop viewport sizes, accessible labels/navigation, guest sample-question flow, free-package/no-checkout behavior, registration redirect, sitemap/robots. They do not log in to real Supabase accounts or prove real CAT transactions.
+- Website Admin job #164955972725 ran 14 Playwright tests and all 14 passed. Its build/test environment uses `https://admin-web-test.supabase.co` and the explicit placeholder anon key `admin-web-playwright-anon-placeholder`; therefore the tests are mock/client-flow coverage, not live Supabase or OTP email tests.
+- Both logs contain non-blocking dependency/runtime notices (including Node.js 20 action deprecation and `punycode` deprecation). These did not fail the jobs, but the workflow action runtime should be upgraded in a separately tested maintenance change.
+- Content Bank Audit run #53265778229 log independently confirms 800 questions, zero structural/quality-gate errors, zero severe repeated option phrases, zero severe repeated explanations, and zero content quality warnings. A Node.js 20 action deprecation warning remains in the workflow log and is not a content-quality warning.
