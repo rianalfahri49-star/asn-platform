@@ -194,3 +194,27 @@ The corresponding PR #15 regression scripts were fetched from `fix/admin-list-st
 - `get_admin_questions_otp_regression.sql`: completed without SQL exception.
 
 Staging has the OTP infrastructure and candidate RPC migrations recorded in its migration ledger; Production does not. PR #15 remains DRAFT and diverged 5 ahead / 6 behind its Website Admin base. It must be reconciled with the OTP infrastructure dependency and reviewed before any Production rollout. No Production changes were made.
+
+
+## Batch 01 — release-readiness re-audit (3 January 2027)
+
+Live audit refreshed PR heads, branch comparisons, exact-head Actions runs, Vercel deployments, Supabase migration ledgers, effective table privileges, default ACLs, Admin RLS policies, Edge Function inventory, and Security/Performance/Health Advisors.
+
+### Verified exact-head outcomes
+- Website User PR #7 head `eae98f7c21e963555af42ce711925b27e5d55a88`: run #53331452449 SUCCESS (quality + browser-e2e; 17 public-route/UI Playwright tests). Exact-SHA Vercel Preview READY (deployment `dpl_2wRYYi4nGpTFoKeSV4p7WofeyqAd`). No live Supabase Auth/CAT transaction proof.
+- Website Admin PR #4 head `b6440d68db5883918ba6563a3fe09101b7761a2c`: run #53266148557 SUCCESS (lint/typecheck/build + 14 mocked route/OTP tests). Exact-SHA Vercel Preview READY (deployment `dpl_GjHKSeqDMTz6tMjbQbKS4Y4KWyCD`). No live OTP/CRUD proof.
+- PR #18 CI #52874335322 SUCCESS; PR #21 content audit #53265778229 SUCCESS. PR #15 and #20 exact-head workflow lookups show Admin Flutter APK SUCCESS only; those runs do not validate SQL security changes. PR #8 exact head has no workflow run.
+
+### Current integration state
+PR #4 is 62 ahead/19 behind main; PR #7 82 ahead/6 behind main; PR #8 74 ahead/41 behind PR #4; PR #15 5 ahead/6 behind PR #4; PR #18 9 ahead/9 behind PR #7; PR #20 17 ahead/2 behind PR #8; PR #21 6 ahead/8 behind its content base. No rebase/merge/force-push performed. Integration order must be reconciled before readiness.
+
+### Fresh Production security evidence
+- Production remains at 19 migrations; Staging at 33.
+- Production has no OTP challenge/session tables and no Edge Function; Staging has OTP tables and active `admin-email-otp` v2.
+- All six Production Admin RLS policies remain role-only; Staging counterparts are OTP-gated.
+- Production seven-table privilege counts still show anon broad writes and authenticated broad direct writes; detailed counts and Staging comparison are in checkpoint section 13.
+- Production `postgres` default ACL still gives anon/authenticated broad table DML/maintenance and function EXECUTE; Staging `postgres` defaults are narrowed. Both environments still expose broad `supabase_admin` default ACL entries. PR #20 intentionally scopes `postgres`; review platform-managed role/creation path rather than changing it blindly.
+- Production Security Advisor: public leaderboard SECURITY DEFINER, five authenticated SECURITY DEFINER warnings, leaked-password protection disabled. Performance warnings tracked; Health Advisor empty.
+
+### Decision
+Website User NO-GO; Website Admin NO-GO; Production Security NO-GO; MAEOS Phase 1 PARTIALLY VERIFIED. No Production changes, merges, deployments, secret changes, billing changes, or persistent Staging data writes. Live synthetic user/OTP E2E remains blocked by lack of authorized mailbox/test identities and verified Staging sender/secret configuration. No completion claims beyond exact CI/Preview and read-only/static evidence.
