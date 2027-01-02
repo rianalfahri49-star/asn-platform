@@ -166,3 +166,15 @@ Fresh Supabase migration-ledger reads confirm:
 - Staging: 33 recorded migrations; includes candidate/default-ACL and subsequent Staging-only migrations through `20270101113817 enforce_admin_otp_rls_policies`, including `20270101111420` and `20270101113010`.
 
 This confirms the three PR #20 candidate migrations are represented in the Staging ledger, while they are not present in the Production ledger. Staging regression results therefore validate the staged candidate state, not the live Production state. No migration was applied by this execution batch.
+
+
+## 14. Staging OTP backend static authorization review
+
+Read-only catalog/function review of Staging `admin-email-otp` v2 and its three OTP RPCs confirmed:
+- `admin_create_email_otp_challenge`, `admin_increment_email_otp_attempt`, and `admin_consume_email_otp_challenge` are SECURITY DEFINER with empty `search_path`.
+- All three OTP RPCs deny EXECUTE to `anon` and `authenticated`, and grant EXECUTE to `service_role` only.
+- Challenge creation serializes per user with an advisory transaction lock, applies a five-per-15-minute limit and 60-second cooldown, consumes outstanding unconsumed challenges, and sets a five-minute expiry.
+- Wrong-attempt increments and challenge consumption lock rows and recheck expiry using `clock_timestamp()`; challenge consumption also binds challenge ID, user ID, session ID, hash, attempt count, and consumed state.
+- Both OTP tables have RLS enabled; anon/authenticated have no SELECT privilege; service_role has SELECT.
+
+This is source/catalog evidence only. No live email delivery, OTP expiry/replay HTTP flow, positive Admin session, or end-to-end logout was executed.
