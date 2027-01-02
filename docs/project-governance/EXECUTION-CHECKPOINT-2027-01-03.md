@@ -210,3 +210,14 @@ Vercel environment-variable metadata was inspected without decrypting or display
 - Website Admin branch `feature/admin-console-integration`: `NEXT_PUBLIC_SUPABASE_URL` is Preview-only and branch-scoped; its configured value is `https://dnlrktjcgkpowzbmntss.supabase.co`.
 - Both therefore target the verified Staging project. The encrypted `NEXT_PUBLIC_SUPABASE_ANON_KEY` values were not decrypted or exposed.
 - This closes the Preview-to-Staging URL configuration check for these two exact branch-scoped Preview targets. It does not prove successful Auth/OTP or CAT live journeys.
+
+
+## 12. Staging Admin OTP deployed-source inspection
+
+The live Staging Edge Function source was retrieved read-only:
+- `admin-email-otp`, version 2, ACTIVE, `verify_jwt=true`.
+- Source contains `send`, `verify`, `status`, and `logout` actions.
+- Email sender and OTP pepper are read only from server-side environment variables; no secret values were retrieved.
+- Verification delegates one-time challenge consumption to `admin_consume_email_otp_challenge`, with row-lock/expiry enforcement described in the source; wrong-attempt increments use a database RPC.
+- Logout marks outstanding challenge consumed and deletes the verified-session row before returning success.
+- This is source inspection, not a live HTTP delivery/verification/replay/expiry/revocation test. Secret presence and sender-domain validity remain unverified through the available connector. No function redeployment or secret mutation was performed.
