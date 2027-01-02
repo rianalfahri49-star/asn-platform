@@ -484,3 +484,13 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - PR #21 Content Bank Audit #53131133136 FAILURE is expected and evidence-based: the new quality gate rejects the current repeated option/explanation templates.
 - PR #19 execution log latest head: `f418737061e672bf0afae804921ebaae7cef8340`.
 - Main remains `d5644a4ce67794c2d0b8c6a7384c54b0a68ae462`; all listed PRs remain Draft/open. No merge or Production action.
+
+
+## 2 January 2027 — STAGING security regression follow-up
+
+- Revalidated the PR #20 head after the prior checkpoint; the security branch now includes commit `c3c992058050c7085a6114a75b8f3d3afb6bc4af`.
+- Re-ran `supabase/sql/remaining_client_privileges_regression.sql`, `supabase/sql/production_client_write_privilege_regression.sql`, and `supabase/sql/admin_otp_rls_policy_regression.sql` against STAGING project `dnlrktjcgkpowzbmntss`; all three completed without SQL exceptions.
+- Re-ran `supabase/sql/p1_security_hardening_review.sql`. This exposed a malformed final dollar-quote terminator (`end $;`) in the PR #20 copy; corrected it to `end $$;` in the PR #20 branch and reran the complete transaction-wrapped review successfully (script ends with ROLLBACK; no persistent changes).
+- The three focused regression scripts and full P1 review returned no SQL exception. This is Staging evidence only; it does not authorize or prove Production remediation.
+- PR #20 remains Draft/open/unmerged. No Production migration, privilege change, Edge Function deployment, secret/configuration change, or merge was performed.
+- Remaining acceptance: authenticated Admin live OTP (valid/expired/replay/logout), two-session race, authenticated User CAT transaction and participant A/B isolation, plus full interactive Preview QA.
