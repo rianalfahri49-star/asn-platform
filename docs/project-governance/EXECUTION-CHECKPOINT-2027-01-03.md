@@ -201,3 +201,12 @@ The current workflow logs were inspected, not only the summary badges:
 - Website Admin job #164955972725 ran 14 Playwright tests and all 14 passed. Its build/test environment uses `https://admin-web-test.supabase.co` and the explicit placeholder anon key `admin-web-playwright-anon-placeholder`; therefore the tests are mock/client-flow coverage, not live Supabase or OTP email tests.
 - Both logs contain non-blocking dependency/runtime notices (including Node.js 20 action deprecation and `punycode` deprecation). These did not fail the jobs, but the workflow action runtime should be upgraded in a separately tested maintenance change.
 - Content Bank Audit run #53265778229 log independently confirms 800 questions, zero structural/quality-gate errors, zero severe repeated option phrases, zero severe repeated explanations, and zero content quality warnings. A Node.js 20 action deprecation warning remains in the workflow log and is not a content-quality warning.
+
+
+## 11. Vercel Preview environment targeting verified
+
+Vercel environment-variable metadata was inspected without decrypting or displaying the client key:
+- Website User branch `fix/website-user-timer-reliability`: `NEXT_PUBLIC_SUPABASE_URL` is Preview-only and branch-scoped; its configured value is `https://dnlrktjcgkpowzbmntss.supabase.co`.
+- Website Admin branch `feature/admin-console-integration`: `NEXT_PUBLIC_SUPABASE_URL` is Preview-only and branch-scoped; its configured value is `https://dnlrktjcgkpowzbmntss.supabase.co`.
+- Both therefore target the verified Staging project. The encrypted `NEXT_PUBLIC_SUPABASE_ANON_KEY` values were not decrypted or exposed.
+- This closes the Preview-to-Staging URL configuration check for these two exact branch-scoped Preview targets. It does not prove successful Auth/OTP or CAT live journeys.
