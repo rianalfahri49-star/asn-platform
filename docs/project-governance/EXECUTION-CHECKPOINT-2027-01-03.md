@@ -306,3 +306,27 @@ Results:
 
 ### Evidence boundary
 This verifies negative authorization and populated-row RLS behavior on Staging under synthetic JWT claims. It does not prove positive access after a real email OTP, email delivery, expiry/replay/rate-limit/revocation over HTTP, browser route/operation behavior, or production parity. Website Admin remains NO-GO until live OTP positive/negative E2E and full CRUD are verified; Production remains unchanged.
+
+
+## 16. Staging OTP backend state-machine and verified-session policy tests — PASS (3 January 2027)
+
+Two additional transaction-scoped Staging tests validated the OTP database enforcement layer with synthetic identities and non-secret test hashes.
+
+### Verified-session helper and Admin positive/expiry path
+- A synthetic Admin with a matching, unexpired `admin_verified_sessions` row and matching JWT `session_id` claim passed `private.is_admin_email_otp_verified()`.
+- That verified synthetic session could read the six protected test rows (profiles, attempts, questions, materials, payment orders, subscriptions).
+- `admin_list_students()` and `get_admin_questions()` returned the expected synthetic participant/question records.
+- A separate Admin with an expired session row was rejected by the helper.
+- This is a manually seeded DB session row, not proof of email delivery or real OTP verification.
+
+### OTP challenge RPC state machine
+- Wrong-attempt increments returned 1, 2, 3, 4, 5; the sixth attempt was blocked.
+- Creating a new challenge invalidated the previous outstanding challenge.
+- A wrong hash did not consume a challenge.
+- A valid synthetic hash consumed a challenge once; replay returned no row.
+- An expired challenge could not be consumed and was marked consumed.
+- The sixth challenge within the rolling 15-minute window was rejected with the rate-limit condition.
+- All tests ran as `service_role` inside a transaction and were rolled back. A follow-up query confirmed zero synthetic users, OTP challenges, or verified sessions persisted.
+
+### Evidence boundary
+These tests establish the Staging database OTP helper/challenge state machine and positive/negative RLS path under synthetic claims. They do not prove live Edge Function email delivery, valid OTP received in a mailbox, resend cooldown via HTTP, Edge Function rate-limit behavior, HTTP session revocation, or browser Admin journey. Website Admin remains NO-GO pending live email/OTP E2E and full CRUD; Production remains unchanged.
