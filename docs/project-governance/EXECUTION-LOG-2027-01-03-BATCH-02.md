@@ -1,0 +1,94 @@
+# Execution Log — Batch 02 (3 January 2027)
+
+Repository: `rianalfahri49-star/asn-platform`  
+Coordinator: Master Chat / MAEOS Phase 1 pilot  
+Checkpoint: `docs/project-governance/EXECUTION-CHECKPOINT-2027-01-03.md`  
+Coordination PR: #19  
+Safety: no Production data, schema, RLS, GRANT/REVOKE, Auth settings, secrets, Edge Functions, or deployments were changed. No PR was merged.
+
+## 1. Fresh GitHub audit
+
+- Default branch `main` remains at `d5644a4ce67794c2d0b8c6a7384c54b0a68ae462`.
+- GitHub branch protection for `main` is disabled; no required status checks are configured.
+- Issue #6 remains OPEN.
+- PR #4 Website Admin: OPEN / DRAFT / UNMERGED; head `b6440d68db5883918ba6563a3fe09101b7761a2c`; Admin Web CI #53266148557 SUCCESS, 14 Playwright tests; the tests use placeholder Supabase values and are mocked client-flow coverage, not live Auth/OTP/RLS. Preview was READY for this head.
+- PR #7 Website User: OPEN / DRAFT / UNMERGED; head advanced in this batch to `eae98f7c21e963555af42ce711925b27e5d55a88` after the SQL regression assertion correction below. GitHub Actions run #53331452449 was IN_PROGRESS at the last check (browser-e2e and quality jobs); no pass is claimed yet. Vercel Preview for this commit was QUEUED at the last check.
+- PR #8 security base: OPEN / DRAFT; mergeable=false; head `11245c6e617af050383f9933ad86694790845adb`.
+- PR #15 Admin OTP RPC guard: OPEN / DRAFT; branch diverged from current PR #4 (5 ahead / 6 behind in the comparison).
+- PR #18 CAT 100-minute cap: OPEN / DRAFT; branch diverged from updated PR #7 (9 ahead / 9 behind in the comparison). Do not assume the PR #18 migration is already included in PR #7.
+- PR #20 Production grants / Admin OTP RLS candidate: OPEN / DRAFT; head `c3c992058050c7085a6114a75b8f3d3afb6bc4af`; branch diverged from current PR #8 (17 ahead / 2 behind in the comparison).
+- PR #21 question-bank repetition gate: OPEN / DRAFT; latest known strict gate run #53265778229 SUCCESS (800 questions, zero structural/repetition errors and zero warnings; not academic certification).
+- PR #19 remains OPEN / DRAFT and is the documentation coordination path.
+
+## 2. Staging SQL regression batch
+
+The following read-only regression scripts were fetched from their exact PR branches and executed against Supabase Staging `dnlrktjcgkpowzbmntss`. Each completed without SQL exception (the SQL tool returned an empty result set for successful DO-block assertions):
+
+- PR #20 `remaining_client_privileges_regression.sql`.
+- PR #20 `production_client_write_privilege_regression.sql`.
+- PR #20 `admin_otp_rls_policy_regression.sql`.
+- PR #7 `submit_exam_attempt_regression.sql`.
+- PR #18 `exam_sessions_100_minute_regression.sql`.
+- PR #7 `exam_sessions_regression.sql` after the correction described below.
+
+### CAT regression assertion defect found and fixed
+
+The initial execution of `exam_sessions_regression.sql` failed on the `get_exam_review` ownership assertion. A read-only inspection of the live function definition showed that it does include both predicates:
+- `ea.id = p_attempt_id`
+- `ea.user_id = v_user_id`
+
+The assertion normalized whitespace in the SQL function definition but compared one predicate against a string that still contained spaces. The same brittle comparison pattern existed for `save_exam_session` and `submit_exam_session`.
+
+Corrected `supabase/sql/exam_sessions_regression.sql` on PR #7 to normalize the function definition with PostgreSQL `[[:space:]]+` and compare whitespace-free predicate strings. The updated committed script was fetched again from GitHub and re-executed on Staging; it completed without SQL exception. This is a test-harness correction, not a database function change. No database objects or rows were modified.
+
+Latest PR #7 head after the correction: `eae98f7c21e963555af42ce711925b27e5d55a88`. CI run #53331452449 was still in progress at the time of this log.
+
+Important limit: these are static/catalog/function-definition checks. They do not prove live authenticated two-participant isolation, browser autosave/recovery, concurrent submit, or real Auth.
+
+## 3. Production security revalidation — read-only
+
+A fresh catalog query confirmed:
+
+- Client table-level grants remain broad on application tables, including anon and authenticated write/maintenance privileges on several tables.
+- Six Admin RLS policies remain role-only and do not call `private.is_admin_email_otp_verified()`.
+- Production default ACL entries for both `postgres` and `supabase_admin` still include broad client grants for future public tables/functions/sequences.
+- Security Advisor warning findings include one anon-callable SECURITY DEFINER `public.get_leaderboard()`, five authenticated-callable SECURITY DEFINER functions, and leaked-password protection disabled.
+- Performance Advisor reports six multiple-permissive-policy warnings.
+
+The PR #20 candidate migrations were inspected. They revoke current client privileges, constrain selected direct writes, set empty search_path on the listed Production SECURITY DEFINER functions, and OTP-gate six Admin RLS policies. These are candidate migrations only. They do not harden the `supabase_admin` default ACL entries; the PR #8 default-privilege candidate scopes changes to `postgres` and explicitly leaves platform-managed `supabase_admin` defaults untouched. Whether that remaining default ACL is in the application migration execution path requires owner/role verification and must not be guessed.
+
+No Production changes were made. PR #8/#15/#20 remain draft candidates and require dependency reconciliation, full review, explicit Master approval, backup/rollback plan, and release gate before Production use.
+
+## 4. Supabase Staging / advisors
+
+Both Production and Staging remain ACTIVE_HEALTHY.
+
+- Staging default ACL for `postgres` no longer shows anon/authenticated default table/function/sequence grants; however `supabase_admin` default ACL entries remain broad.
+- Staging Security Advisor still reports an anon-callable public leaderboard SECURITY DEFINER and authenticated-callable SECURITY DEFINER RPCs. These must be reviewed per-function; do not mass-revoke intentional RPCs.
+- Staging Performance Advisor reports RLS initplan and multiple permissive policy warnings. These are tracked performance findings, not proof of a data leak.
+- Staging `admin-email-otp` remains ACTIVE v2 with `verify_jwt=true`. This source inspection and catalog tests do not prove live email delivery, OTP expiry/replay, or positive Admin browser CRUD.
+
+## 5. Release and workstream status
+
+- Website User: PARTIALLY DONE / NO-GO. Static CAT regression now passes after test-harness correction; real Auth, A/B isolation, live CAT lifecycle and current CI/Preview result remain outstanding.
+- Website Admin: PARTIALLY DONE / NO-GO. Mocked UI tests pass; live OTP, expiry, replay, revocation and CRUD with real staging identities remain outstanding.
+- Supabase: PARTIALLY VERIFIED in Staging; Production security is NO-GO and unchanged.
+- Content: structural/repetition gate PASS; academic/editorial/regulatory verification remains open.
+- MAEOS Phase 1: PARTIALLY VERIFIED. Foundation archive and full operational Agent/Skill/Workflow Registry evidence remain unavailable.
+- Android: PAUSED.
+- Budget: no paid service, API key, TinyFish credit, or paid infrastructure was activated.
+
+## 6. Next actions
+
+1. Wait for and inspect PR #7 CI run #53331452449 and its exact job logs; inspect the corresponding Vercel Preview result.
+2. Reconcile PR #7 and PR #18 dependency/branch divergence without blind rebase or force-push; preserve the approved 100-minute cap.
+3. Reconcile PR #8, #15, and #20 dependency chain. Specifically verify migration owner roles and future-object default ACL coverage; do not alter Production.
+4. Obtain safe synthetic staging identities and a test mailbox through an approved setup path, then run live Auth/CAT and Admin OTP/CRUD journeys. Never share credentials or OTP in chat.
+5. Keep PR #4 and #7 DRAFT until functional acceptance and security gates are evidenced.
+6. Continue MAEOS foundation recovery and operational validation when the archive is available.
+
+## 7. Decision
+
+**NO-GO** for Website User and Website Admin release.  
+**NO Production rollout authorized or performed.**  
+This log records only actions and evidence actually observed in this batch.
