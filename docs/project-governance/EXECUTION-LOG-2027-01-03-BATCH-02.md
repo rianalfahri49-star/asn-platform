@@ -104,3 +104,11 @@ After the initial log entry:
 - Read-only object-owner checks show the current application tables in both Production and Staging are owned by `postgres`; the SQL connector session is also `postgres`. `supabase_admin` default ACL entries remain broad, but it was not observed as owner of the checked application tables. Keep this as a residual platform-role default-ACL risk; do not assume it affects current migration execution without further evidence.
 
 The final CI/Preview status closes the build/preview check for this PR #7 head only. It does not close real Auth, A/B isolation, live CAT lifecycle, concurrent submit, or recovery acceptance.
+
+
+## 9. Final clarification — migration owner and run completion
+
+- PR #7 GitHub Actions run #53331452449 is COMPLETED / SUCCESS: `quality` and `browser-e2e` both SUCCESS. The 17 passing Playwright tests are public-route/UI tests only, as detailed above.
+- The matching Vercel Preview for the exact PR #7 head is READY.
+- Read-only owner inspection confirms all checked application tables in Production and Staging are owned by `postgres`; the SQL connector's current and session user are also `postgres`. Therefore, the `postgres` default-privilege remediation candidate covers the observed owner of existing application tables and the current migration execution identity. Broad `supabase_admin` defaults remain a residual platform-role risk for objects created under that owner, but the checked application tables are not owned by `supabase_admin`.
+- PR #7 is still 82 commits ahead / 6 behind `main`; the branch remains diverged. Keep it DRAFT until conflict-safe reconciliation and all live acceptance tests are completed.
