@@ -1,11 +1,17 @@
 name: Content Bank Audit
-# Runs on the content branch so draft PRs targeting a feature branch still get an audit.
+# Audit the content branch directly and audit feature PRs against their current base.
 
 on:
   push:
     branches:
       - content/skd-skb-auditor-bank-v1
-      - test/content-bank-repetition-gate
+    paths:
+      - "docs/content-bank/**"
+      - "scripts/audit-content-bank.mjs"
+      - ".github/workflows/content-bank-audit.yml"
+  pull_request:
+    branches:
+      - content/skd-skb-auditor-bank-v1
     paths:
       - "docs/content-bank/**"
       - "scripts/audit-content-bank.mjs"
