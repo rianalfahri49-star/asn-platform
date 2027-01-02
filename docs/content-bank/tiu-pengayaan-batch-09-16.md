@@ -1428,7 +1428,7 @@ A. ○
 B. ●
 C. □
 D. △
-E. ◆
+E. ☆
 **Kunci: A.** Pola satu lingkaran penuh diikuti dua lingkaran kosong.
 
 ### TIU-186 — Figural — pola simbol
