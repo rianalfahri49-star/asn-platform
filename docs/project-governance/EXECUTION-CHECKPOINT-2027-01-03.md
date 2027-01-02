@@ -182,3 +182,13 @@ No Production data, schema, grants, RLS, Auth settings, Edge Functions, secrets,
 
 **Release decision: NO-GO for Website User and Website Admin.**  
 The current evidence supports successful CI and Preview builds, and stronger Staging security regression coverage, but does not yet prove live authenticated product journeys or Production security readiness.
+
+
+## 9. Additional CAT Staging regression revalidation
+
+After the initial checkpoint, two further read-only CAT regression scripts were inspected and executed on Staging:
+- `supabase/sql/exam_sessions_regression.sql` — completed without SQL exception. Assertions cover server-authoritative session schema, RLS, unique active-session index, SECURITY DEFINER empty search_path, anon EXECUTE denial, active-session retry behavior, serialized/idempotent submit implementation, server deadline, autosave deadline, owner filters for session/review, and no direct client write policy.
+- `supabase/sql/submit_exam_attempt_regression.sql` — completed without SQL exception. Assertions cover empty search_path, TKP option weights, category-specific scoring, answer-shape validation, authenticated EXECUTE, and anon EXECUTE denial.
+- `supabase/sql/exam_sessions_100_minute_regression.sql` — completed without SQL exception. Assertions confirm the CAT start deadline and submitted duration cap are 6,000 seconds, using 60 seconds per question with a 100-minute hard cap.
+
+These are static/catalog/function-definition regressions. They do not constitute a live authenticated CAT transaction, two-participant isolation test, actual autosave/recovery, or concurrent submit E2E. The P0 live acceptance blockers remain open.
