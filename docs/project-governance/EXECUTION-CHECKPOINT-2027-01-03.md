@@ -289,3 +289,20 @@ For one synthetic participant and one published free Staging question:
 
 ### Evidence boundary
 This closes a meaningful database/RPC-level participant isolation and CAT lifecycle gap on Staging, but it is **not** live HTTP/Browser E2E and does not prove actual email registration/confirmation, password recovery, browser session persistence, network interruption recovery, or concurrent parallel submit from separate clients. Website User therefore remains NO-GO pending those remaining release gates.
+
+
+## 15. Staging populated-data Admin authorization negative tests — PASS (3 January 2027)
+
+A transaction-scoped test created a synthetic Admin identity, a synthetic participant, and one synthetic row in each protected data area: profiles, exam_attempts, questions (unpublished/premium), learning_materials (unpublished/premium), payment_orders, and user_subscriptions. It then used `SET LOCAL ROLE authenticated` with an Admin JWT claim but **no verified OTP session**.
+
+Results:
+- `private.is_admin_email_otp_verified()` returned false.
+- The Admin without OTP saw zero rows for all six protected data areas, including the synthetic participant's records.
+- `admin_list_students()` rejected the request.
+- `get_admin_questions()` rejected the request.
+- INSERT attempts into `questions` and `learning_materials` were rejected by RLS.
+- A separate synthetic non-admin identity was rejected by both `admin_list_students()` and `get_admin_questions()`.
+- All test identities and records were inserted inside transactions and rolled back. A post-test read-only check confirmed zero test users, attempts, questions, materials, payment orders, or subscriptions persisted.
+
+### Evidence boundary
+This verifies negative authorization and populated-row RLS behavior on Staging under synthetic JWT claims. It does not prove positive access after a real email OTP, email delivery, expiry/replay/rate-limit/revocation over HTTP, browser route/operation behavior, or production parity. Website Admin remains NO-GO until live OTP positive/negative E2E and full CRUD are verified; Production remains unchanged.
