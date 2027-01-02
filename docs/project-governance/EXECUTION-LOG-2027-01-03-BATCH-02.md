@@ -247,3 +247,15 @@ Checkpoint update commit: `c6f24907887ffbb4b14a8668655b055efc6e3eeb`.
 - Website Admin's negative authorization coverage is PARTIALLY VERIFIED; release remains NO-GO until live OTP positive/negative E2E and full CRUD pass.
 
 Checkpoint update commit: `54a627c07553f98b40283bbbe890e466034e6ee2`.
+
+
+## Batch 01 continuation — OTP state-machine and verified-session tests (3 January 2027)
+
+- Synthetic Admin with a matching unexpired verified-session row and matching JWT session_id passed the OTP helper and read all six protected synthetic data rows.
+- The same positive synthetic session could call `admin_list_students()` and `get_admin_questions()` for the expected synthetic records.
+- A separate synthetic Admin with an expired verified-session row was rejected.
+- OTP RPC state-machine test: attempt increments 1–5 succeeded and sixth was blocked; new challenge invalidated previous outstanding challenge; wrong hash rejected; valid challenge consumed exactly once; replay rejected; expired challenge rejected and marked consumed; sixth challenge in 15 minutes rate-limited.
+- All synthetic users/challenges/sessions were created inside a transaction and rolled back. Follow-up read-only count found zero persistent synthetic rows.
+- Evidence is Staging database/RPC only. It does not prove live email delivery, mailbox OTP, HTTP cooldown/rate-limit behavior, HTTP logout revocation, or browser Admin E2E. Website Admin remains NO-GO.
+
+Checkpoint update commit: `b2701f7993a043adadf1635405a1199602652b16`.
