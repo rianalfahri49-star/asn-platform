@@ -59,7 +59,7 @@ export default function ContohSoalPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 pb-16">
+    <main className="celadon-app min-h-screen bg-slate-50 pb-16">
       <header className="border-b bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-4">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600"><ArrowLeft size={17} /> Beranda</Link>

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowLeft, CheckCircle2, Clock3, Flag, LoaderCircle, RotateCcw } from "lucide-react";
-import { getExamReviewAction, submitExamAction, type ExamReviewItem, type RawExamAnswer } from "./actions";
+import { getActiveExamSessionAction, getExamReviewAction, saveExamSessionAction, startExamSessionAction, submitExamSessionAction, type ExamReviewItem, type RawExamAnswer } from "./actions";
+import { claimAutoSubmit, claimSubmission, remainingSeconds } from "../../lib/exam-timer.mjs";
 
 type Question = {
   id: string;
@@ -21,7 +22,7 @@ type Result = {
 };
 
 const LETTERS = ["A", "B", "C", "D", "E"];
-const MAX_LIMIT = 110 * 60;
+const MAX_LIMIT = 100 * 60;
 const SECONDS_PER_QUESTION = 60;
 
 function shuffleQuestions(items: Question[]) {
@@ -59,10 +60,22 @@ export default function SimulasiPage() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [review, setReview] = useState<ExamReviewItem[]>([]);
+  const deadlineRef = useRef<number | null>(null);
+  const autoFinishTriggeredRef = useRef(false);
+  const submissionInFlightRef = useRef(false);
+  const [submissionUncertain, setSubmissionUncertain] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
+  const [starting, setStarting] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(false);
+  const restoredSessionRef = useRef(false);
+  const sessionRestoredRef = useRef(false);
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const load = useCallback(async () => {
     if (!db) {
       setError("Simulasi memerlukan koneksi Supabase. Silakan hubungi admin.");
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -76,8 +89,10 @@ export default function SimulasiPage() {
     if (loadError) setError(loadError.message);
     else {
       const shuffled = shuffleQuestions((data || []) as Question[]);
-      setQuestions(shuffled);
-      setRemaining(Math.min(MAX_LIMIT, shuffled.length * SECONDS_PER_QUESTION));
+      if (!sessionRestoredRef.current) {
+        setQuestions(shuffled);
+        setRemaining(Math.min(MAX_LIMIT, shuffled.length * SECONDS_PER_QUESTION));
+      }
     }
     setLoading(false);
   }, [db]);
@@ -101,52 +116,141 @@ export default function SimulasiPage() {
     };
   }, [db]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !db || restoredSessionRef.current) return;
+    restoredSessionRef.current = true;
+    setCheckingSession(true);
+    void (async () => {
+      try {
+      const active = await getActiveExamSessionAction();
+      if (!active.success || !active.data) return;
+      const snapshot = active.data;
+      sessionRestoredRef.current = true;
+      const { data, error: questionError } = await db
+        .from("questions")
+        .select("id,category,topic,question,options")
+        .in("id", snapshot.question_ids);
+      if (questionError || !data) {
+        setError("Sesi sebelumnya ditemukan, tetapi soal belum dapat dipulihkan. Hubungi admin.");
+        return;
+      }
+      const byId = new Map<string, Question>((data as Question[]).map((item) => [item.id, item] as const));
+      const ordered = snapshot.question_ids.map((id) => byId.get(id)).filter((item): item is Question => Boolean(item));
+      if (ordered.length !== snapshot.question_ids.length) {
+        setError("Sebagian soal sesi sebelumnya tidak tersedia. Hubungi admin sebelum memulai sesi baru.");
+        return;
+      }
+      const restoredAnswers: Record<string, string> = {};
+      const restoredMarked: string[] = [];
+      for (const answer of snapshot.answers || []) {
+        if (answer.answer) restoredAnswers[answer.question_id] = answer.answer;
+        if (answer.is_marked) restoredMarked.push(answer.question_id);
+      }
+      setQuestions(ordered);
+      setAnswers(restoredAnswers);
+      setMarked(restoredMarked);
+      setSessionId(snapshot.session_id);
+      deadlineRef.current = Date.parse(snapshot.deadline_at);
+      setRemaining(remainingSeconds(deadlineRef.current));
+      setStarted(true);
+      setError("");
+      } finally {
+        setCheckingSession(false);
+      }
+    })();
+  }, [db, isAuthenticated]);
+
   const answeredCount = questions.filter((item) => Boolean(answers[item.id])).length;
   const markedCount = marked.length;
   const unansweredCount = Math.max(0, questions.length - answeredCount);
   const current = questions[idx];
 
   const finish = useCallback(async () => {
-    if (submitting || done || !questions.length) return;
+    if (submitting || done || !questions.length || !sessionId || !claimSubmission(submissionInFlightRef)) return;
     setSubmitting(true);
     setError("");
-
     const rawAnswers: RawExamAnswer[] = questions.map((item) => ({
       question_id: item.id,
       answer: answers[item.id] ?? null,
       is_marked: marked.includes(item.id),
     }));
 
-    const sessionLimit = Math.min(MAX_LIMIT, questions.length * SECONDS_PER_QUESTION);
-    const response = await submitExamAction(rawAnswers, sessionLimit - remaining);
-    if (!response.success) {
-      setError(response.error);
+    await saveQueueRef.current;
+    const saved = await saveExamSessionAction(sessionId, rawAnswers);
+    if (!saved.success && deadlineRef.current !== null && remainingSeconds(deadlineRef.current) > 0) {
+      setError(saved.error);
+      submissionInFlightRef.current = false;
       setSubmitting(false);
       return;
     }
 
-    const reviewResponse = await getExamReviewAction(response.result.attempt_id);
+    const response = await submitExamSessionAction(sessionId);
+    if (!response.success) {
+      setError(response.error);
+      submissionInFlightRef.current = false;
+      setSubmitting(false);
+      return;
+    }
+    const reviewResponse = await getExamReviewAction(response.data.attempt_id);
     if (reviewResponse.success) setReview(reviewResponse.items);
     else setError(reviewResponse.error);
-
-    setResult(response.result);
+    setResult({
+      attempt_id: response.data.attempt_id,
+      total_questions: response.data.total_questions,
+      correct_answers: response.data.correct_answers,
+      score: response.data.score,
+    });
     setDone(true);
     setStarted(false);
     setShowConfirmModal(false);
     setSubmitting(false);
-  }, [answers, done, marked, questions, remaining, submitting]);
+    setSubmissionUncertain(false);
+  }, [answers, done, marked, questions, sessionId, submitting]);
 
   useEffect(() => {
-    if (!started || done || submitting) return;
-    if (remaining <= 0) {
-      void finish();
-      return;
-    }
-    const timer = window.setTimeout(() => setRemaining((value) => value - 1), 1000);
-    return () => window.clearTimeout(timer);
+    if (!started || done || submitting || deadlineRef.current === null) return;
+    const updateRemaining = () => {
+      const deadline = deadlineRef.current;
+      if (deadline === null) return;
+      setRemaining(remainingSeconds(deadline));
+    };
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(timer);
+  }, [started, done, submitting]);
+
+  useEffect(() => {
+    if (!started || !sessionId || done || submitting) return;
+    const snapshot: RawExamAnswer[] = questions.map((item) => ({
+      question_id: item.id,
+      answer: answers[item.id] ?? null,
+      is_marked: marked.includes(item.id),
+    }));
+    const timeout = window.setTimeout(() => {
+      setSaveStatus("saving");
+      saveQueueRef.current = saveQueueRef.current
+        .then(async () => {
+          const saved = await saveExamSessionAction(sessionId, snapshot);
+          setSaveStatus(saved.success ? "saved" : "error");
+        })
+        .catch(() => setSaveStatus("error"));
+    }, 700);
+    return () => window.clearTimeout(timeout);
+  }, [answers, marked, questions, sessionId, started, done, submitting]);
+
+  useEffect(() => {
+    const eligible = started && !done && !submitting && remaining <= 0 && deadlineRef.current !== null;
+    if (claimAutoSubmit(autoFinishTriggeredRef, eligible)) void finish();
   }, [started, done, submitting, remaining, finish]);
 
   function reset() {
+    deadlineRef.current = null;
+    setSessionId(null);
+    restoredSessionRef.current = false;
+    sessionRestoredRef.current = false;
+    autoFinishTriggeredRef.current = false;
+    submissionInFlightRef.current = false;
+    setSubmissionUncertain(false);
     setAnswers({});
     setMarked([]);
     setIdx(0);
@@ -162,7 +266,7 @@ export default function SimulasiPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50">
+    <main className="celadon-app min-h-screen bg-slate-50">
       <header className="border-b bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600">
@@ -177,7 +281,7 @@ export default function SimulasiPage() {
         <p className="text-xs font-extrabold uppercase tracking-widest text-blue-600">Ujian berbatas waktu</p>
         <h1 className="mt-2 text-3xl font-black">Simulasi CAT SKD</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-          Simulasi menggunakan soal yang diterbitkan admin. Durasi mengikuti jumlah soal yang tersedia (1 menit per soal, maksimal 110 menit). Sesi dikumpulkan otomatis saat waktu habis.
+          Simulasi menggunakan soal yang diterbitkan admin. Durasi mengikuti jumlah soal yang tersedia (1 menit per soal, maksimal 100 menit). Sesi dikumpulkan otomatis saat waktu habis.
         </p>
 
         {!started && !done && (
@@ -204,8 +308,54 @@ export default function SimulasiPage() {
             {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
             {!isAuthenticated && <p className="mt-4 text-sm text-amber-700">Masuk terlebih dahulu untuk memulai dan menyimpan hasil simulasi. <Link href="/masuk?next=/simulasi" className="font-bold underline">Masuk / daftar</Link></p>}
             <button
-              disabled={!questions.length || loading || !isAuthenticated}
-              onClick={() => setStarted(true)}
+              disabled={!questions.length || loading || !isAuthenticated || starting || checkingSession}
+              onClick={() => {
+                void (async () => {
+                  if (starting) return;
+                  setStarting(true);
+                  setError("");
+                  const created = await startExamSessionAction(questions.map((item) => item.id));
+                  if (!created.success) { setError(created.error); setStarting(false); return; }
+                  const currentById = new Map<string, Question>(questions.map((item) => [item.id, item] as const));
+                  let sessionQuestions = created.data.question_ids.map((id) => currentById.get(id)).filter((item): item is Question => Boolean(item));
+                  if (sessionQuestions.length !== created.data.question_ids.length) {
+                    const { data, error: sessionQuestionError } = await db!
+                      .from("questions")
+                      .select("id,category,topic,question,options")
+                      .in("id", created.data.question_ids);
+                    if (sessionQuestionError || !data) {
+                      setError("Sesi dibuat, tetapi daftar soalnya belum dapat dimuat. Muat ulang halaman untuk memulihkan sesi.");
+                      setStarting(false);
+                      return;
+                    }
+                    const fetchedById = new Map<string, Question>((data as Question[]).map((item) => [item.id, item] as const));
+                    sessionQuestions = created.data.question_ids.map((id) => fetchedById.get(id)).filter((item): item is Question => Boolean(item));
+                  }
+                  if (sessionQuestions.length !== created.data.question_ids.length) {
+                    setError("Daftar soal sesi tidak lengkap. Hubungi admin sebelum melanjutkan.");
+                    setStarting(false);
+                    return;
+                  }
+                  const savedAnswers: Record<string, string> = {};
+                  const savedMarked: string[] = [];
+                  for (const answer of created.data.answers || []) {
+                    if (answer.answer) savedAnswers[answer.question_id] = answer.answer;
+                    if (answer.is_marked) savedMarked.push(answer.question_id);
+                  }
+                  setQuestions(sessionQuestions);
+                  setAnswers(savedAnswers);
+                  setMarked(savedMarked);
+                  setSessionId(created.data.session_id);
+                  deadlineRef.current = Date.parse(created.data.deadline_at);
+                  setRemaining(remainingSeconds(deadlineRef.current));
+                  autoFinishTriggeredRef.current = false;
+                  submissionInFlightRef.current = false;
+                  setSubmissionUncertain(false);
+                  setSaveStatus("saved");
+                  setStarted(true);
+                  setStarting(false);
+                })();
+              }}
               className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-40"
             >
               {loading && <LoaderCircle className="animate-spin" size={17} />}
@@ -230,11 +380,15 @@ export default function SimulasiPage() {
                 <span className="text-sm font-bold text-slate-500">Soal {idx + 1} dari {questions.length}</span>
                 <button
                   onClick={() => setMarked((items) => items.includes(current.id) ? items.filter((id) => id !== current.id) : [...items, current.id])}
+                  aria-pressed={marked.includes(current.id)}
+                  aria-label={marked.includes(current.id) ? "Hapus tanda ragu-ragu dari soal ini" : "Tandai soal ini sebagai ragu-ragu"}
                   className={"inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold " + (marked.includes(current.id) ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600")}
                 >
                   <Flag size={14} />{marked.includes(current.id) ? "Hapus tanda ragu" : "Tandai ragu-ragu"}
                 </button>
               </div>
+              <p className="mt-2 text-xs text-slate-500">Penanda ragu-ragu dan jawaban disimpan otomatis ke server.</p>
+              <p className="mt-1 text-xs font-semibold text-slate-500">{saveStatus === "saving" ? "Menyimpan jawaban..." : saveStatus === "saved" ? "Jawaban tersimpan" : "Penyimpanan terganggu — periksa koneksi."}</p>
 
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full rounded-full bg-blue-600" style={{ width: ((idx + 1) / questions.length * 100) + "%" }} />
@@ -296,7 +450,7 @@ export default function SimulasiPage() {
               </div>
               <button
                 onClick={() => setShowConfirmModal(true)}
-                disabled={submitting}
+                disabled={submitting || submissionUncertain}
                 className="mt-6 w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
               >
                 Kumpulkan ujian
@@ -387,7 +541,7 @@ export default function SimulasiPage() {
                 <button onClick={() => { setShowConfirmModal(false); setError(""); }} disabled={submitting} className="flex-1 rounded-xl border px-4 py-3 text-sm font-bold text-slate-700 disabled:opacity-50">
                   Batal
                 </button>
-                <button onClick={() => void finish()} disabled={submitting} className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+                <button onClick={() => void finish()} disabled={submitting || submissionUncertain} className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
                   {submitting && <LoaderCircle size={16} className="animate-spin" />}
                   {submitting ? "Mengirim..." : "Ya, Kumpulkan"}
                 </button>
@@ -396,7 +550,8 @@ export default function SimulasiPage() {
           </div>
         )}
 
-        {error && !showConfirmModal && <p className="mt-4 text-sm text-red-600">{error}</p>}
+        {error && !showConfirmModal && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
+        {submissionUncertain && <p className="mt-2 text-sm text-slate-600">Untuk mencegah hasil ganda, pengiriman sesi ini dikunci sampai statusnya diperiksa. <Link href="/akun" className="font-bold text-blue-700 underline">Periksa riwayat akun</Link>.</p>}
       </div>
     </main>
   );

@@ -18,6 +18,7 @@ export default function HomeAuthActions() {
   const [signedIn, setSignedIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
 
   useEffect(() => {
     if (!supabase) {
@@ -38,17 +39,23 @@ export default function HomeAuthActions() {
   async function logout() {
     if (!supabase || loggingOut) return;
     setLoggingOut(true);
-    const { error } = await supabase.auth.signOut();
-    setLoggingOut(false);
+    setLogoutError("");
 
-    if (error) {
-      window.alert("Tidak dapat keluar. Silakan coba lagi.");
-      return;
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setLogoutError("Tidak dapat keluar. Periksa koneksi lalu coba kembali.");
+        return;
+      }
+
+      setSignedIn(false);
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setLogoutError("Tidak dapat keluar. Periksa koneksi lalu coba kembali.");
+    } finally {
+      setLoggingOut(false);
     }
-
-    setSignedIn(false);
-    router.replace("/");
-    router.refresh();
   }
 
   if (loading) {
@@ -67,21 +74,29 @@ export default function HomeAuthActions() {
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <Link
-        href="/akun"
-        className="inline-flex items-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-100"
-      >
-        <UserRound size={16} /> Akun saya
-      </Link>
-      <button
-        type="button"
-        onClick={() => void logout()}
-        disabled={loggingOut}
-        className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-600 transition hover:bg-slate-100 disabled:opacity-60"
-      >
-        <LogOut size={16} /> {loggingOut ? "Keluar..." : "Keluar"}
-      </button>
+    <div className="flex flex-col items-start gap-1">
+      <div className="flex items-center gap-2">
+        <Link
+          href="/akun"
+          className="inline-flex items-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-100"
+        >
+          <UserRound size={16} /> Akun saya
+        </Link>
+        <button
+          type="button"
+          onClick={() => void logout()}
+          disabled={loggingOut}
+          aria-busy={loggingOut}
+          className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-600 transition hover:bg-slate-100 disabled:opacity-60"
+        >
+          <LogOut size={16} /> {loggingOut ? "Keluar..." : "Keluar"}
+        </button>
+      </div>
+      {logoutError ? (
+        <p role="alert" className="max-w-64 text-xs text-red-700">
+          {logoutError}
+        </p>
+      ) : null}
     </div>
   );
 }
