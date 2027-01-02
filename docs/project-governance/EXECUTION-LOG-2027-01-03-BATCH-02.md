@@ -233,3 +233,17 @@ Executed transaction-scoped Staging integration checks using two synthetic Auth 
 - Result: Website User database/RPC isolation and core CAT lifecycle evidence improved to PARTIALLY VERIFIED. Website User release gate remains NO-GO until actual Auth and browser/network E2E is proven. Production unchanged.
 
 Checkpoint update commit: `c6f24907887ffbb4b14a8668655b055efc6e3eeb`.
+
+
+## Batch 01 continuation — populated-data Admin OTP denial and non-admin tests (3 January 2027)
+
+- Transaction-scoped Staging test created synthetic Admin + participant identities and private rows in profiles, exam_attempts, questions, learning_materials, payment_orders, and user_subscriptions.
+- Admin JWT without verified OTP saw zero rows in all six protected data areas; `private.is_admin_email_otp_verified()` returned false.
+- `admin_list_students()` and `get_admin_questions()` rejected the no-OTP Admin.
+- Question and learning-material INSERT attempts were rejected by RLS.
+- A separate synthetic non-admin identity was rejected by both Admin RPCs.
+- Test data was rolled back; post-test check confirmed zero synthetic rows persisted across Auth users and tested application tables.
+- Evidence: populated-data Staging negative authorization/RLS integration under synthetic JWT claims. Not live email OTP positive flow, HTTP/browser E2E, expiry/replay/rate-limit/revocation, full CRUD, or Production verification.
+- Website Admin's negative authorization coverage is PARTIALLY VERIFIED; release remains NO-GO until live OTP positive/negative E2E and full CRUD pass.
+
+Checkpoint update commit: `54a627c07553f98b40283bbbe890e466034e6ee2`.
