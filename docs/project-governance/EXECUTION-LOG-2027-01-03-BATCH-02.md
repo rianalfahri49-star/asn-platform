@@ -178,3 +178,19 @@ Read-only catalog/function review of Staging `admin-email-otp` v2 and its three 
 - Both OTP tables have RLS enabled; anon/authenticated have no SELECT privilege; service_role has SELECT.
 
 This is source/catalog evidence only. No live email delivery, OTP expiry/replay HTTP flow, positive Admin session, or end-to-end logout was executed.
+
+
+## 15. Admin RPC OTP authorization — Production vs Staging
+
+Fresh Production catalog assertions:
+- `public.admin_verified_sessions` does not exist in Production.
+- Production `admin_list_students(text,integer,integer)` still contains the optional `to_regclass` OTP guard; because the OTP table is absent, that guard is bypassed.
+- Production `get_admin_questions()` does not contain `private.is_admin_email_otp_verified()`.
+
+This is a confirmed P0 Admin authorization gap: both SECURITY DEFINER RPCs are not protected by a mandatory verified OTP session in Production (role checks alone are insufficient).
+
+The corresponding PR #15 regression scripts were fetched from `fix/admin-list-students-otp-gate` and executed on Staging:
+- `admin_list_students_otp_regression.sql`: completed without SQL exception.
+- `get_admin_questions_otp_regression.sql`: completed without SQL exception.
+
+Staging has the OTP infrastructure and candidate RPC migrations recorded in its migration ledger; Production does not. PR #15 remains DRAFT and diverged 5 ahead / 6 behind its Website Admin base. It must be reconciled with the OTP infrastructure dependency and reviewed before any Production rollout. No Production changes were made.
