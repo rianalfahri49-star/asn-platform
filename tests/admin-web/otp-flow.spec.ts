@@ -4,6 +4,7 @@ type MockOptions = {
   role?: "admin" | "user";
   verifyStatus?: number;
   verifyError?: string;
+  logoutStatus?: number;
 };
 
 async function mockAdminAuth(page: Page, options: MockOptions = {}) {
@@ -28,6 +29,7 @@ async function mockAdminAuth(page: Page, options: MockOptions = {}) {
   const accessToken = `eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.${payload}.test-signature`;
   let loggedIn = false;
   const actions: string[] = [];
+  const authLogoutCalls: string[] = [];
 
   await page.route("**/auth/v1/token*", async (route) => {
     loggedIn = true;
@@ -58,6 +60,7 @@ async function mockAdminAuth(page: Page, options: MockOptions = {}) {
   });
 
   await page.route("**/auth/v1/logout*", async (route) => {
+    authLogoutCalls.push("auth-logout");
     loggedIn = false;
     await route.fulfill({ status: 204, body: "" });
   });
@@ -78,6 +81,17 @@ async function mockAdminAuth(page: Page, options: MockOptions = {}) {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({ success: true, message: "Kode verifikasi telah dikirim." }),
+      });
+      return;
+    }
+    if (body.action === "logout") {
+      const status = options.logoutStatus ?? 200;
+      await route.fulfill({
+        status,
+        contentType: "application/json",
+        body: JSON.stringify(status >= 200 && status < 300
+          ? { success: true, revoked: true }
+          : { error: "Tidak dapat mencabut sesi admin. Coba lagi." }),
       });
       return;
     }
@@ -110,20 +124,20 @@ async function mockAdminAuth(page: Page, options: MockOptions = {}) {
     });
   });
 
-  return actions;
+  return { actions, authLogoutCalls };
 }
 
 async function loginAsAdmin(page: Page, options: MockOptions = {}) {
-  const actions = await mockAdminAuth(page, options);
+  const mocks = await mockAdminAuth(page, options);
   await page.goto("/admin/dashboard");
   await page.getByLabel("Email").fill(options.role === "user" ? "participant@example.test" : "admin@example.test");
   await page.getByLabel("Password").fill("playwright-only-password");
   await page.getByRole("button", { name: "Masuk" }).click();
-  return actions;
+  return mocks;
 }
 
 test("admin login requests OTP and successful verification opens the console", async ({ page }) => {
-  const actions = await loginAsAdmin(page);
+  const { actions } = await loginAsAdmin(page);
   await expect(page.getByLabel("Kode OTP")).toBeVisible();
   await expect(page.getByRole("status")).toContainText("Kode verifikasi telah dikirim");
   expect(actions).toEqual(["status", "send"]);
@@ -153,4 +167,30 @@ test("a non-admin account is signed out and denied the admin console", async ({ 
   await expect(page.getByRole("status")).toContainText("Akun ini belum memiliki hak akses administrator");
   await expect(page.getByLabel("Password")).toBeVisible();
   await expect(page.getByLabel("Kode OTP")).toHaveCount(0);
+});
+
+
+test("admin logout revokes OTP verification before clearing the Auth session", async ({ page }) => {
+  const { actions, authLogoutCalls } = await loginAsAdmin(page);
+  await page.getByLabel("Kode OTP").fill("123456");
+  await page.getByRole("button", { name: "Verifikasi OTP" }).click();
+  await expect(page.getByText("Menu MVP")).toBeVisible();
+
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  expect(actions.slice(-2)).toEqual(["verify", "logout"]);
+  expect(authLogoutCalls).toEqual(["auth-logout"]);
+});
+
+test("admin Auth session is retained when OTP revocation fails", async ({ page }) => {
+  const { actions, authLogoutCalls } = await loginAsAdmin(page, { logoutStatus: 503 });
+  await page.getByLabel("Kode OTP").fill("123456");
+  await page.getByRole("button", { name: "Verifikasi OTP" }).click();
+  await expect(page.getByText("Menu MVP")).toBeVisible();
+
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await expect(page.getByText(/Gagal mencabut sesi admin/)).toBeVisible();
+  await expect(page.getByText("Menu MVP")).toBeVisible();
+  expect(actions.slice(-2)).toEqual(["verify", "logout"]);
+  expect(authLogoutCalls).toEqual([]);
 });
