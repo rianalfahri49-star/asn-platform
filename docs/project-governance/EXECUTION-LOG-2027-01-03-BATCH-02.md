@@ -112,3 +112,14 @@ The final CI/Preview status closes the build/preview check for this PR #7 head o
 - The matching Vercel Preview for the exact PR #7 head is READY.
 - Read-only owner inspection confirms all checked application tables in Production and Staging are owned by `postgres`; the SQL connector's current and session user are also `postgres`. Therefore, the `postgres` default-privilege remediation candidate covers the observed owner of existing application tables and the current migration execution identity. Broad `supabase_admin` defaults remain a residual platform-role risk for objects created under that owner, but the checked application tables are not owned by `supabase_admin`.
 - PR #7 is still 82 commits ahead / 6 behind `main`; the branch remains diverged. Keep it DRAFT until conflict-safe reconciliation and all live acceptance tests are completed.
+
+
+## 10. Content bank and staging publication check
+
+- PR #10 content/curriculum branch remains OPEN / DRAFT / NOT MERGED and is not mergeable; it is 86 commits ahead / 6 behind `main` (diverged). Do not merge or import this branch as-is.
+- PR #21 strict content gate remains SUCCESS on run #53265778229: 800 Markdown records across TWK/TIU/TKP/SKB, zero structural errors, zero severe repeated option phrases, zero severe repeated explanations, zero quality warnings. This is automated structural/repetition coverage only.
+- The editorial report records earlier repeated-option/explanation defects and their subsequent revisions. The current content branch still lacks independent subject-matter expert sign-off, authoritative source validation for each item, semantic duplicate review, and psychometric validation.
+- Fresh read-only Staging query confirms only 110 published questions are currently in `public.questions`: TWK 30, TIU 35, TKP 45; no SKB category is present. The 800 Markdown records are not imported into Staging.
+- The curriculum document explicitly states the current `questions.category` contract is limited to TWK/TIU/TKP; adding SKB requires an approved additive schema/RPC/UI contract and cross-client review. No schema/API/category change or content import was performed.
+
+Content publication and SKB integration remain **NO-GO** pending academic review and Master-approved shared contract.
