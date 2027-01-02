@@ -218,3 +218,18 @@ PR #4 is 62 ahead/19 behind main; PR #7 82 ahead/6 behind main; PR #8 74 ahead/4
 
 ### Decision
 Website User NO-GO; Website Admin NO-GO; Production Security NO-GO; MAEOS Phase 1 PARTIALLY VERIFIED. No Production changes, merges, deployments, secret changes, billing changes, or persistent Staging data writes. Live synthetic user/OTP E2E remains blocked by lack of authorized mailbox/test identities and verified Staging sender/secret configuration. No completion claims beyond exact CI/Preview and read-only/static evidence.
+
+
+## Batch 01 continuation — Staging synthetic participant/CAT integration (3 January 2027)
+
+Executed transaction-scoped Staging integration checks using two synthetic Auth identity rows and JWT claims under `SET LOCAL ROLE authenticated`. All synthetic inserts were inside explicit transactions and rolled back.
+
+- A saw only A's profile, attempt, and session; B saw only B's corresponding rows.
+- Both identities recovered their own active session and read their own review row.
+- Cross-user review, autosave, and submit probes were rejected in both directions.
+- A separate read-only check after rollback confirmed zero synthetic user, attempt, or session rows persisted.
+- A one-question CAT RPC lifecycle passed: start retry returned the same session; server deadline was 60 seconds; autosave persisted the snapshot; active-session recovery returned the saved snapshot; submit persisted an attempt and marked the session submitted; retry submit returned the same attempt ID.
+- Evidence type: Staging DB/RPC integration under synthetic JWT claims. Not real Supabase Auth sign-in, HTTP/Browser E2E, email confirmation/password recovery, network retry, or concurrent parallel-client submit.
+- Result: Website User database/RPC isolation and core CAT lifecycle evidence improved to PARTIALLY VERIFIED. Website User release gate remains NO-GO until actual Auth and browser/network E2E is proven. Production unchanged.
+
+Checkpoint update commit: `c6f24907887ffbb4b14a8668655b055efc6e3eeb`.
