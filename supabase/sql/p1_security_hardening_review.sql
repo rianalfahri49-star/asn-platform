@@ -370,7 +370,7 @@ begin
      or not has_function_privilege('authenticated','public.get_leaderboard()','EXECUTE') then
     raise exception 'P1 function review failed: intentional opt-in leaderboard grants changed';
   end if;
-end $;
+end $$;
 
 -- Deliberately no persistent change.
 rollback;
