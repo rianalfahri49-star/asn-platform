@@ -509,3 +509,27 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - Re-ran `admin_list_students_otp_regression.sql` and `get_admin_questions_otp_regression.sql` from PR #15 against STAGING; both completed without SQL exceptions.
 - Assertions cover unconditional verified-OTP helper enforcement, absence of optional OTP-table bypass, expected authenticated/anon EXECUTE grants, and rejection of a trusted admin role claim when no verified OTP session is present.
 - This is database RPC authorization regression evidence only. It does not prove live email delivery, OTP expiry/replay handling through the browser, logout revocation, or concurrent-session race behavior. Production remains untouched.
+
+
+## 2 January 2027 — fresh cross-system audit and release gate refresh
+
+### GitHub and CI
+- Re-read PRs #4, #7, #8, #10, #15, #18, #19, #20, and #21 directly from GitHub. All nine remain OPEN and DRAFT; no merge was performed.
+- Current heads: #4 `9a9557ef5b4c7dbba2498e1205255d40cc990e84`; #7 `2e78ece70144a2bdbc6b801998ecc9972b1668f1`; #8 `11245c6e617af050383f9933ad86694790845adb`; #10 `bbdf1ab4a8c6a22eab48faa833ba9c20873ae46d`; #15 `85cc4bc72dbbbe8567cabf5b91914c367b98a20d`; #18 `bafb424eda98aae2f6dc098bce24dc77700747fa`; #19 `859a8c62020fb925813fc1e49fee6805e9d0ad36`; #20 `c3c992058050c7085a6114a75b8f3d3afb6bc4af`; #21 `ab16168c51f9301fbb6af7c47616743e45167ef4`.
+- Rechecked latest PR #7 Website User CI run #53132770557: completed SUCCESS. PR #4 Admin Web CI #53128769971 and Admin Flutter workflow #53128769951: completed SUCCESS. PR #20's automatically triggered Admin Flutter workflow #53262709429 is now completed SUCCESS. This workflow result does not change the decision to keep Android development paused.
+
+### Supabase current state
+- Production `xrkrzzfcyobrcauxtzaj` and Staging `dnlrktjcgkpowzbmntss` both report ACTIVE_HEALTHY.
+- Migration ledger reads: Production 19 records; Staging 33 records. This is a reconciliation item, not proof that all 14 additional Staging migrations are safe to promote. Compare each migration and dependency before any release.
+- Fresh Production Advisor warnings: one public SECURITY DEFINER function (`get_leaderboard()`, previously documented as the intentional public leaderboard exception); leaked-password protection disabled; five authenticated SECURITY DEFINER function findings; six tables with multiple permissive SELECT policies.
+- Fresh Staging Advisor warnings: one public leaderboard SECURITY DEFINER finding; nine authenticated SECURITY DEFINER function findings (including the server CAT session RPCs); eight RLS init-plan performance findings; six tables with multiple permissive SELECT policies.
+- Do not mass-revoke SECURITY DEFINER EXECUTE or rewrite policies solely to silence lint. Review intended contracts and test each RPC. Production Auth leaked-password protection remains an approval-gated configuration change. Production OTP infrastructure and OTP-gated Admin policies remain absent as documented above.
+
+### Vercel route smoke check
+- The configured Vercel project `suksescpns` is Next.js and its latest deployment inspected is READY; SSO protection is enabled for deployment URLs except custom domains.
+- A server-side fetch of `https://suksescpns.vercel.app/masuk` returned HTTP 200 and rendered the login form in SSR HTML. This is an HTTP/SSR smoke check only, not an interactive authentication test.
+- The fetched login route emits `noindex,nofollow` and canonical URL `https://suksescpns.vercel.app`. Treat this as a route-level SEO metadata observation for later review; do not change without checking intended indexing policy.
+
+### Updated release decision
+- Release remains **NO-GO**. CI success, healthy projects, and HTTP 200 do not satisfy authenticated User CAT E2E, real Admin OTP browser E2E, two-participant isolation, or interactive Preview QA.
+- No Production DDL, migration, GRANT/REVOKE, Edge Function deployment, Auth setting, secret, merge, or Production deployment was performed during this audit.
