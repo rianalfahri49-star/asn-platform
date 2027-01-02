@@ -1396,7 +1396,7 @@ E. ◇
 ### TIU-182 — Figural — pola simbol
 Perhatikan urutan simbol berikut: ■ ■ ○ ■ ■ ○ ■ ■ … Simbol berikutnya adalah …
 A. ■
-B. □
+B. ◇
 C. ●
 D. ▲
 E. ○
@@ -1410,7 +1410,7 @@ A. ↑
 B. ↓
 C. ←
 D. →
-E. ↗
+E. ↙
 **Kunci: B.** Arah berputar 90 derajat searah jarum jam.
 
 ### TIU-184 — Figural — pola simbol
@@ -1419,7 +1419,7 @@ A. ○
 B. △
 C. ■
 D. □
-E. ◇
+E. ◆
 **Kunci: D.** Urutan tiga bentuk berulang: lingkaran, persegi, segitiga.
 
 ### TIU-185 — Figural — pola simbol
@@ -1428,7 +1428,7 @@ A. ○
 B. ●
 C. □
 D. △
-E. ◇
+E. ◆
 **Kunci: A.** Pola satu lingkaran penuh diikuti dua lingkaran kosong.
 
 ### TIU-186 — Figural — pola simbol
@@ -1455,7 +1455,7 @@ A. ↑
 B. ←
 C. →
 D. ↓
-E. ↗
+E. ↖
 **Kunci: B.** Pola dua panah kiri lalu satu panah atas.
 
 ### TIU-189 — Figural — pola simbol
@@ -1464,7 +1464,7 @@ A. □
 B. ○
 C. ■
 D. △
-E. ◇
+E. ▽
 **Kunci: D.** Pola persegi diikuti dua segitiga.
 
 ### TIU-190 — Figural — pola simbol
@@ -1482,7 +1482,7 @@ A. ↑
 B. ←
 C. ↓
 D. →
-E. ↗
+E. ↘
 **Kunci: C.** Panah atas dan bawah bergantian.
 
 ### TIU-192 — Figural — pola simbol
@@ -1500,7 +1500,7 @@ A. △
 B. □
 C. ○
 D. ■
-E. ◇
+E. ☆
 **Kunci: B.** Pola segitiga, persegi, lingkaran berulang.
 
 ### TIU-194 — Figural — pola simbol
@@ -1518,7 +1518,7 @@ A. □
 B. ■
 C. ○
 D. △
-E. ◇
+E. ▼
 **Kunci: A.** Persegi penuh dan kosong bergantian.
 
 ### TIU-196 — Figural — pola simbol
@@ -1527,7 +1527,7 @@ A. △
 B. □
 C. ○
 D. ●
-E. ◇
+E. ▽
 **Kunci: C.** Pola dua lingkaran lalu satu segitiga.
 
 ### TIU-197 — Figural — pola simbol
@@ -1552,7 +1552,7 @@ E. ↑
 Perhatikan urutan simbol berikut: ● ■ ▲ ● ■ ▲ ● … Simbol berikutnya adalah …
 A. ●
 B. ▲
-C. □
+C. ☆
 D. ■
 E. ○
 **Kunci: D.** Pola tiga simbol berulang: lingkaran, persegi, segitiga.
