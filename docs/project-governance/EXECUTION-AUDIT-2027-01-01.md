@@ -502,3 +502,10 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - Re-ran `supabase/sql/exam_sessions_100_minute_regression.sql` and `supabase/sql/submit_exam_attempt_regression.sql` from PR #18 against STAGING: both completed without SQL exception. This validates 6,000-second CAT cap and source-level scoring/input/grant invariants.
 - Together with the earlier three security regressions and the corrected full P1 security review, all six current Staging SQL regression scripts completed without SQL exceptions on 2 Jan 2027.
 - These tests do not replace authenticated CAT lifecycle E2E, autosave/recovery under browser network failure, parallel submission, or synthetic participant A/B isolation. Production remains untouched.
+
+
+## 2 January 2027 — Admin OTP RPC regression rerun
+
+- Re-ran `admin_list_students_otp_regression.sql` and `get_admin_questions_otp_regression.sql` from PR #15 against STAGING; both completed without SQL exceptions.
+- Assertions cover unconditional verified-OTP helper enforcement, absence of optional OTP-table bypass, expected authenticated/anon EXECUTE grants, and rejection of a trusted admin role claim when no verified OTP session is present.
+- This is database RPC authorization regression evidence only. It does not prove live email delivery, OTP expiry/replay handling through the browser, logout revocation, or concurrent-session race behavior. Production remains untouched.
