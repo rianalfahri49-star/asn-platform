@@ -564,3 +564,21 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 ### Release and editorial decision
 - Bank content remains DRAFT / NO-GO for public publication and Production import pending independent SME review, semantic duplicate review, psychometric validation, and TIU symbol rendering QA.
 - No Production database import, migration, schema change, or deployment was performed.
+
+
+## 2 January 2027 — Admin OTP client-flow E2E coverage
+
+- Added `tests/admin-web/otp-flow.spec.ts` on Website Admin PR #4 branch; commit `4fa9e927cb3c44415da2681d77b874bd9725a295`.
+- New Playwright tests cover:
+  1. Admin login → OTP status check → OTP send → successful verification → Admin Console UI.
+  2. Expired/replayed OTP response remains rejected in the verification UI.
+  3. Non-admin role is signed out and denied the Admin Console.
+- These are **mocked client-flow E2E tests**: Supabase Auth and `admin-email-otp` responses are intercepted. They validate browser UI state transitions, not real email delivery, database challenge consumption, RLS, or server-side security.
+- Admin Web CI run #53265388386 completed SUCCESS: lint, typecheck, build, and all **12 Playwright tests passed** (5.4s test run).
+- Admin Flutter workflow #53265388388 also completed SUCCESS because the existing workflow is attached to the same PR. No Flutter/APK source was changed; Android remains PAUSED.
+
+### Remaining live Admin OTP gates
+- Real Staging email delivery and 5-minute expiry.
+- Reuse/replay against the actual challenge row and atomic consume RPC.
+- Logout revocation of the actual verified session.
+- OTP-less role claim denied by actual RPC/RLS and direct data operations.
