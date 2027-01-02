@@ -540,3 +540,27 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - `/daftar` returns the expected Next.js redirect to `/masuk?mode=signup`; the fetch harness does not execute client-side hydration, so this is not a completed signup test.
 - Fetched seven Admin routes from the READY PR #4 deployment `suksescpns-uxtqyaqbi-rokok-sin.vercel.app`: `/admin`, `/admin/dashboard`, `/admin/pengguna`, `/admin/peserta`, `/admin/soal`, `/admin/materi`, and `/admin/laporan`. All returned HTTP 200; legacy paths redirect to their canonical routes (`/admin` → `/admin/dashboard`, `/admin/peserta` → `/admin/pengguna`, `/admin/laporan` → `/admin/analitik`).
 - This is server-side HTTP/SSR route reachability evidence only. It does not test hydrated UI, user credentials, OTP, data access, CRUD, mobile layout, or browser accessibility. Keep those release gates open.
+
+
+## 2 January 2027 — content remediation and strict gate result
+
+### Bank-soal remediation
+- PR #10 content branch `content/skd-skb-auditor-bank-v1` received a substantive editorial revision:
+  - TWK-49–200: 152 items now have topic-specific options instead of the same five generic response sentences. Existing key positions were preserved and checked; a local structural verification found 152 items, exactly five A–E options each, exactly one key marker each, and zero repeated option phrases occurring 50 or more times.
+  - SKB-85–200: 116 generic explanations were replaced with scenario/action-specific rationales.
+- Content branch workflow run #53264950969 completed SUCCESS after the TWK structural rewrite.
+
+### Strict quality-gate engineering and result
+- PR #21 branch `test/content-bank-repetition-gate` now runs the strict content audit on pull requests targeting the content branch (testing the merge result against the latest base).
+- Unicode normalization now preserves mathematical/symbol characters and combining marks so TIU figural symbols are not stripped during duplicate analysis.
+- Strict PR workflow run #53265082213 completed SUCCESS against merge result containing the latest content branch:
+  - 14 files scanned; 800 questions parsed.
+  - structuralAndQualityGateErrors = 0.
+  - severeRepeatedOptionPhrases = 0.
+  - severeRepeatedExplanations = 0.
+  - qualityWarnings = 2 (TIU figural option-set repetition: one set 4x and another 3x).
+- This is automated structure/repetition evidence only. It does not certify academic correctness, answer-key validity, regulatory currency, semantic uniqueness, or psychometric quality.
+
+### Release and editorial decision
+- Bank content remains DRAFT / NO-GO for public publication and Production import pending independent SME review, semantic duplicate review, psychometric validation, and TIU symbol rendering QA.
+- No Production database import, migration, schema change, or deployment was performed.
