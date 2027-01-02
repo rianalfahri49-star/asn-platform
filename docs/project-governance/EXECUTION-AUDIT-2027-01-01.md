@@ -582,3 +582,16 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - Reuse/replay against the actual challenge row and atomic consume RPC.
 - Logout revocation of the actual verified session.
 - OTP-less role claim denied by actual RPC/RLS and direct data operations.
+
+
+### TIU figural cleanup and final strict gate — 2 Jan 2027
+- Reviewed repeated option-set warnings in TIU-181–200 and varied distractor symbols in 11 items without changing keyed answers.
+- Focused parser check: 20 items, five A–E options and one key each; no repeated option sets remain.
+- Strict PR #21 workflow run #53265778229 completed SUCCESS against the latest merge result:
+  - 14 files / 800 questions.
+  - structuralAndQualityGateErrors = 0.
+  - severeRepeatedOptionPhrases = 0.
+  - severeRepeatedExplanations = 0.
+  - qualityWarnings = 0.
+- Unicode normalization in PR #21 preserves symbol and combining-mark code points, allowing figural stems/options to participate in duplicate detection.
+- Remaining publication gates are independent academic/SME review, legal/standards currency, semantic uniqueness, psychometric validation, and real device rendering QA. Bank remains DRAFT / NO-GO for public release or Production import.
