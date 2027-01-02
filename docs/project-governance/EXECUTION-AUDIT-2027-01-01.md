@@ -533,3 +533,10 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 ### Updated release decision
 - Release remains **NO-GO**. CI success, healthy projects, and HTTP 200 do not satisfy authenticated User CAT E2E, real Admin OTP browser E2E, two-participant isolation, or interactive Preview QA.
 - No Production DDL, migration, GRANT/REVOKE, Edge Function deployment, Auth setting, secret, merge, or Production deployment was performed during this audit.
+
+
+### Preview route smoke matrix — 2 Jan 2027
+- Fetched 11 Website User routes from the READY PR #7 deployment `suksescpns-1ipkcb3ot-rokok-sin.vercel.app`: `/`, `/masuk`, `/daftar`, `/lupa-password`, `/reset-password`, `/contoh-soal`, `/latihan`, `/simulasi`, `/materi`, `/peringkat`, and `/akun`. All returned HTTP 200.
+- `/daftar` returns the expected Next.js redirect to `/masuk?mode=signup`; the fetch harness does not execute client-side hydration, so this is not a completed signup test.
+- Fetched seven Admin routes from the READY PR #4 deployment `suksescpns-uxtqyaqbi-rokok-sin.vercel.app`: `/admin`, `/admin/dashboard`, `/admin/pengguna`, `/admin/peserta`, `/admin/soal`, `/admin/materi`, and `/admin/laporan`. All returned HTTP 200; legacy paths redirect to their canonical routes (`/admin` → `/admin/dashboard`, `/admin/peserta` → `/admin/pengguna`, `/admin/laporan` → `/admin/analitik`).
+- This is server-side HTTP/SSR route reachability evidence only. It does not test hydrated UI, user credentials, OTP, data access, CRUD, mobile layout, or browser accessibility. Keep those release gates open.
