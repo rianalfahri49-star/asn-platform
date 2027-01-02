@@ -494,3 +494,11 @@ The latest PR #7 Preview deployment `dpl_HUBH4LL3pnzjSRwMszaHSUN1Niax` is READY 
 - The three focused regression scripts and full P1 review returned no SQL exception. This is Staging evidence only; it does not authorize or prove Production remediation.
 - PR #20 remains Draft/open/unmerged. No Production migration, privilege change, Edge Function deployment, secret/configuration change, or merge was performed.
 - Remaining acceptance: authenticated Admin live OTP (valid/expired/replay/logout), two-session race, authenticated User CAT transaction and participant A/B isolation, plus full interactive Preview QA.
+
+
+## 2 January 2027 — STAGING CAT regression rerun
+
+- Re-ran `supabase/sql/exam_sessions_regression.sql` from PR #7 against STAGING: completed without SQL exception. This covers CAT session table/RLS/grants, ownership predicates, server deadline checks, autosave authorization, serialized/idempotent submission source invariants, and anon RPC denial. It is a static/catalog regression, not a two-participant browser transaction test.
+- Re-ran `supabase/sql/exam_sessions_100_minute_regression.sql` and `supabase/sql/submit_exam_attempt_regression.sql` from PR #18 against STAGING: both completed without SQL exception. This validates 6,000-second CAT cap and source-level scoring/input/grant invariants.
+- Together with the earlier three security regressions and the corrected full P1 security review, all six current Staging SQL regression scripts completed without SQL exceptions on 2 Jan 2027.
+- These tests do not replace authenticated CAT lifecycle E2E, autosave/recovery under browser network failure, parallel submission, or synthetic participant A/B isolation. Production remains untouched.
