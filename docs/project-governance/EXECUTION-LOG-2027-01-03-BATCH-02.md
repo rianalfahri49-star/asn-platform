@@ -157,3 +157,12 @@ Observed result:
 - `subscriptions_visible = 0`.
 
 Important limitation: a separate owner-level count showed all four Staging tables currently contain zero rows. Therefore the helper's fail-closed result is dynamically verified, but the zero-row visibility result is not a conclusive row-level denial test against populated records. No live email/OTP flow or positive verified-session test was performed.
+
+
+## 13. Migration ledger comparison
+
+Fresh Supabase migration-ledger reads confirm:
+- Production: 19 recorded migrations; latest `20261205181758 production_privilege_remediation_20261206`.
+- Staging: 33 recorded migrations; includes candidate/default-ACL and subsequent Staging-only migrations through `20270101113817 enforce_admin_otp_rls_policies`, including `20270101111420` and `20270101113010`.
+
+This confirms the three PR #20 candidate migrations are represented in the Staging ledger, while they are not present in the Production ledger. Staging regression results therefore validate the staged candidate state, not the live Production state. No migration was applied by this execution batch.
