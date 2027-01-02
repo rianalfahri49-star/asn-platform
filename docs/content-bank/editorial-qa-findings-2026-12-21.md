@@ -95,3 +95,18 @@ The following editorial remediation was committed to the content branch:
 - The SKB references and terminology still require validation against the standards and regulations applicable to the intended selection year.
 
 **Editorial decision remains NO-GO for public publication and Production import.** Passing the automated structural/repetition gate proves only the checks encoded by the validator; it does not certify academic accuracy, official BKN status, or psychometric validity.
+
+
+## 11. TIU figural option-set review — 2 January 2027
+
+- Reviewed TIU-181–200 symbol-sequence items after Unicode-safe normalization exposed repeated distractor sets.
+- Updated distractor symbols in TIU-182–185, TIU-188–189, TIU-191, TIU-193, TIU-195–196, and TIU-199 while preserving the intended keyed answer and the five A–E option structure.
+- A focused parser check confirmed 20 items, exactly five A–E options and one key per item, with no repeated five-option sets across TIU-181–200.
+- Strict quality-gate workflow run **#53265778229** completed SUCCESS against the current PR merge result:
+  - 14 files scanned; 800 questions parsed.
+  - structuralAndQualityGateErrors = 0.
+  - severeRepeatedOptionPhrases = 0.
+  - severeRepeatedExplanations = 0.
+  - qualityWarnings = 0.
+
+This resolves the automated repetition warnings, but does not replace visual/font rendering tests on supported devices or independent review of figural answer logic.
