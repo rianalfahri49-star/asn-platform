@@ -92,3 +92,15 @@ Both Production and Staging remain ACTIVE_HEALTHY.
 **NO-GO** for Website User and Website Admin release.  
 **NO Production rollout authorized or performed.**  
 This log records only actions and evidence actually observed in this batch.
+
+
+## 8. Post-batch CI and Preview completion
+
+After the initial log entry:
+- GitHub Actions run #53331452449 for PR #7 head `eae98f7c21e963555af42ce711925b27e5d55a88` completed SUCCESS. Both `quality` and `browser-e2e` jobs completed SUCCESS.
+- Browser job #165162818899 log confirms production build succeeded and all 17 Playwright tests passed. The tests cover public participant routes at mobile/tablet/desktop widths, accessible login/password-recovery labels, guest sample-question flow, free package/no checkout, sitemap/robots, and safe registration redirect. They do not use real Supabase accounts or perform live CAT transactions.
+- Vercel Preview deployment `dpl_2wRYYi4nGpTFoKeSV4p7WofeyqAd` for that exact head completed READY. Branch-scoped Preview `NEXT_PUBLIC_SUPABASE_URL` remains Staging `https://dnlrktjcgkpowzbmntss.supabase.co`; the encrypted anon key was not decrypted.
+- PR #7 remains DRAFT/OPEN/UNMERGED and is 82 commits ahead / 6 behind main (diverged). Do not blindly rebase or merge.
+- Read-only object-owner checks show the current application tables in both Production and Staging are owned by `postgres`; the SQL connector session is also `postgres`. `supabase_admin` default ACL entries remain broad, but it was not observed as owner of the checked application tables. Keep this as a residual platform-role default-ACL risk; do not assume it affects current migration execution without further evidence.
+
+The final CI/Preview status closes the build/preview check for this PR #7 head only. It does not close real Auth, A/B isolation, live CAT lifecycle, concurrent submit, or recovery acceptance.
