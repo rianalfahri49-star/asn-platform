@@ -14,6 +14,7 @@ const explanationCounts = new Map();
 const stemCounts = new Map();
 
 function normalize(value) {
+  // Preserve Unicode symbols and combining marks used by TIU figural questions.
   return value.toLowerCase().replace(/\*\*/g, "").replace(/[\x60*_]/g, "")
     .replace(/[^\p{L}\p{N}\p{S}\p{M}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
