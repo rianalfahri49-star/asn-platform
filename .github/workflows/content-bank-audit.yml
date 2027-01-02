@@ -1,5 +1,5 @@
 name: Content Bank Audit
-# Audit the content branch directly and audit feature PRs against their current base.
+# Audit the content branch directly; PR runs test the merge result against the current base.
 
 on:
   push:
